@@ -1,0 +1,11 @@
+import type { Product } from '../../types'
+export const initialProducts: Product[] = [
+  { id: '1', name: 'Bolsa Tiracolo Aurora', slug: 'bolsa-tiracolo-aurora', category: 'Bolsas', price: 189.9, image: 'https://images.unsplash.com/photo-1584917865442-de89df76afd3?auto=format&fit=crop&w=850&q=85', description: 'Uma peça versátil, feita para acompanhar todos os seus dias.', status: 'Publicado' },
+  { id: '2', name: 'Óculos Solar Siena', slug: 'oculos-solar-siena', category: 'Acessórios', price: 129.9, image: 'https://images.unsplash.com/photo-1511499767150-a48a237f0083?auto=format&fit=crop&w=850&q=85', description: 'Design atemporal com proteção para os dias de sol.', status: 'Publicado' },
+  { id: '3', name: 'Blusa Linho Natural', slug: 'blusa-linho-natural', category: 'Roupas', price: 159.9, image: 'https://images.unsplash.com/photo-1598554747436-c9293d6a588f?auto=format&fit=crop&w=850&q=85', description: 'Linho leve e confortável em uma modelagem soltinha.', status: 'Publicado' },
+  { id: '4', name: 'Colar Elo Dourado', slug: 'colar-elo-dourado', category: 'Acessórios', price: 89.9, image: 'https://images.unsplash.com/photo-1611591437281-460bfbe1220a?auto=format&fit=crop&w=850&q=85', description: 'Um detalhe delicado que transforma qualquer composição.', status: 'Publicado' },
+  { id: '5', name: 'Bolsa Mini Terracota', slug: 'bolsa-mini-terracota', category: 'Bolsas', price: 219.9, image: 'https://images.unsplash.com/photo-1590874103328-eac38a683ce7?auto=format&fit=crop&w=850&q=85', description: 'Compacta por fora, espaçosa para levar o essencial.', status: 'Publicado' },
+  { id: '6', name: 'Camisa Algodão Areia', slug: 'camisa-algodao-areia', category: 'Roupas', price: 179.9, image: 'https://images.unsplash.com/photo-1598033129183-c4f50c736f10?auto=format&fit=crop&w=850&q=85', description: 'Algodão macio e caimento elegante para qualquer ocasião.', status: 'Publicado' },
+]
+export const formatPrice = (price: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(price)
+export const slugify = (text: string) => text.toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')

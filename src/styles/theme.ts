@@ -1,0 +1,2 @@
+export const theme = { colors: { ink: '#24221f', muted: '#77736e', paper: '#fbfaf8', white: '#fff', line: '#eae7e2', soft: '#f3f1ed', accent: '#c7a77b', green: '#426c52', danger: '#a74335' }, space: { xs: '6px', sm: '10px', md: '16px', lg: '24px', xl: '36px', xxl: '56px' }, radius: { sm: '8px', md: '14px', lg: '22px', pill: '999px' }, shadow: '0 14px 38px rgba(36,34,31,.08)' }
+export type AppTheme = typeof theme
