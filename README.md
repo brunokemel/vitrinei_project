@@ -1,38 +1,64 @@
 # Vitrineii Web
 
-Frontend em React, Vite e TypeScript para a plataforma de catálogos digitais Vitrineii.
-
-## Requisitos
-
-- Node.js 20 ou superior
-- npm
+Frontend em React, Vite e TypeScript para catálogos digitais. A vitrine consulta a API de catálogo; o comerciante autentica pelo Supabase Auth e pedidos são montados no navegador e enviados pelo WhatsApp.
 
 ## Desenvolvimento
 
+Requisitos: Node.js 20+ e npm.
+
 ```bash
 npm install
+Copy-Item .env.example .env.local
 npm run dev
 ```
 
-## Configuração da API
+Preencha `.env.local` com os valores dos ambientes correspondentes:
 
-Copie `.env.example` para `.env.local` e informe `VITE_API_BASE_URL`. O cliente HTTP Fetch está em `src/services/api/client.ts`. O endereço depende da API central existente; este projeto não cria servidor nem banco de dados.
+```env
+VITE_API_BASE_URL=https://api.seudominio.com
+VITE_PUBLIC_APP_URL=http://localhost:5173
+VITE_SUPABASE_URL=https://seu-projeto.supabase.co
+VITE_SUPABASE_ANON_KEY=sua-chave-anon-publica
+VITE_DEMO_STORE_SLUG=
+```
 
-O contrato de autenticação, produtos, lojas, pedidos, pagamento e upload ainda não foi fornecido. Por isso a experiência atual usa dados iniciais e persistência local no navegador para permitir navegação e avaliação funcional. O cadastro/login não autentica de verdade e não deve ser tratado como mecanismo de segurança. Substitua os métodos do `AppContext` por chamadas aos endpoints antes de produção. A finalização WhatsApp usa um telefone demonstrativo em `StorefrontPage.tsx`, que deve ser obtido dos dados reais da loja.
+`VITE_API_BASE_URL` é a origem da API (o cliente acrescenta `/api/v1/catalog`). `VITE_PUBLIC_APP_URL` é a origem usada nos redirects de recuperação de senha e deve corresponder à origem autorizada no Supabase. A chave anon do Supabase é pública; nunca coloque service role, tokens de acesso ou credenciais de pagamento em variáveis `VITE_`. `VITE_DEMO_STORE_SLUG` é opcional e aponta para uma loja real ativa exibida em `/demonstracao`.
 
-Valores e limites comerciais provisórios ficam somente em `src/config/commercial.ts` e devem ser substituídos pela configuração retornada pela API quando disponível.
+## Contrato integrado
 
-## Performance
+O cliente HTTP central (`src/services/api/client.ts`) injeta `Authorization: Bearer <access_token>` somente em rotas privadas. O proprietário é sempre identificado pela API a partir do token; o frontend não envia `owner_id` nem `store_id`. Os erros preservam `request_id` em memória para suporte e exibem mensagens amigáveis.
 
-O build de produção do Vite já minifica JavaScript e CSS e aplica nomes com hash aos arquivos compilados. Mantenha assets públicos otimizados: a logo ativa é servida em WebP lossless (`public/Vitrineii_Logo.webp`); versões-fonte ficam fora de `public/` para não serem copiadas ao deploy. Para imagens de catálogo, prefira dimensões responsivas e compressão adequada ao tamanho em que serão exibidas.
+### Endpoints usados
 
-## Scripts
+Privados:
 
-- `npm run dev`: servidor local
-- `npm run build`: verificação TypeScript e build de produção
-- `npm run preview`: prévia do build
-- `npm test`: suíte Vitest
+- `GET /stores/me`, `POST /stores`, `PATCH /stores/me`, `GET /stores/check-slug?slug=...`
+- `GET /categories`, `POST /categories`, `PATCH /categories/:id`, `DELETE /categories/:id`
+- `GET /products`, `POST /products`, `GET /products/:id`, `PATCH /products/:id`, `DELETE /products/:id`
+- `GET /metrics`
 
-## Rotas
+Públicos:
 
-As rotas públicas e administrativas descritas no pedido estão configuradas em `src/app/router/AppRouter.tsx`. As áreas sem contrato de API, como pedidos e conta, estão preparadas como páginas conectáveis.
+- `GET /public/stores/:slug`
+- `GET /public/stores/:slug/categories`
+- `GET /public/stores/:slug/products` (com filtro de categoria opcional)
+- `GET /public/stores/:slug/products/:productSlug`
+- `POST /public/stores/:slug/events` (`page_view`, `product_view`, `whatsapp_click`)
+
+A lista da demonstração de planos não mostra valores ou limites porque a API não oferece consulta comercial/cobrança. Não há interface de checkout, pedidos, renovação ou upload de imagens. `imagePath` é enviado como `null` na criação do produto. O carrinho permanece local e o evento de WhatsApp contém somente o tipo do evento, sem dados do comprador.
+
+## Lacunas do contrato
+
+A documentação não especifica o envelope/corpo de sucesso das respostas de lojas, produtos, categorias e métricas; o frontend assume objetos/listas diretos, e a métrica é tratada como estrutura desconhecida. Confirme esses formatos com a API antes da integração de produção. Também não há upload/URL assinada, endpoint para consultar assinatura isoladamente, checkout, API de pedidos nem CORS de produção configurado.
+
+Antes de publicar, configure CORS na API para a origem exata que será usada pelo frontend (por exemplo `https://www.seudominio.com`; cada domínio de produção/preview precisa ser avaliado conforme a configuração do servidor). A origem local padrão é `http://localhost:5173`. O catálogo segue desabilitado até validação operacional da API; este frontend não ativa `CATALOG_ENABLED` e não faz deploy.
+
+## Build e testes
+
+```bash
+npm run build
+npm test
+```
+
+O build de produção é minificado pelo Vite/esbuild, gera nomes com hash e desativa source maps. Os testes cobrem o mapeamento de endpoints privados e públicos, eventos agregados e a montagem do link de WhatsApp.
+

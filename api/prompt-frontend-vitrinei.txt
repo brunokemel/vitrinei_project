@@ -1,0 +1,201 @@
+Implemente o frontend do Vitrinei integrado à API existente. Antes de codificar, confira o contrato abaixo e não invente endpoints, campos ou fluxos que a API ainda não oferece.
+
+CONTEXTO E LIMITES
+
+O Vitrinei é um catálogo digital para comerciantes. O comprador navega pelo catálogo e monta o pedido no frontend; a finalização acontece pelo WhatsApp. Não há checkout para compradores.
+
+A API atual tem o módulo em /api/v1/catalog. O schema já foi criado no Supabase configurado para o projeto, mas o módulo permanece desativado até configuração e validação do frontend.
+
+A API ainda não implementa:
+- Checkout ou renovação de assinatura via Mercado Pago.
+- Upload de imagens ou geração de URL assinada.
+- Endpoints de login/cadastro próprios.
+- CORS em produção até que a origem do frontend seja configurada.
+- Um endpoint para consultar assinatura separadamente.
+
+Não simule pagamentos aprovados nem implemente telas que dependam desses fluxos como se já estivessem disponíveis.
+
+AUTENTICAÇÃO
+
+Use o Supabase Auth existente para cadastro, login, logout e recuperação de senha. A API não recebe senha. Para chamadas privadas, envie o access token:
+
+Authorization: Bearer <supabase_access_token>
+
+A API identifica o comerciante pelo usuário autenticado. Nunca envie nem confie em owner_id ou store_id para decidir acesso.
+
+BASE DA API
+
+Configure a URL da API por variável de ambiente do frontend, por exemplo:
+
+VITE_API_BASE_URL=https://<api-host>
+
+Todas as rotas abaixo devem ser prefixadas com:
+
+/api/v1/catalog
+
+Envie e receba JSON. Em listas, use limit (1 a 100, padrão 50) e offset (padrão 0).
+
+Erros seguem este formato:
+
+{
+  "ok": false,
+  "error": {
+    "code": "ERROR_CODE",
+    "request_id": "..."
+  }
+}
+
+PAINEL DO COMERCIANTE: CHAMADAS PRIVADAS
+
+Todas estas chamadas precisam do Bearer token.
+
+Criar loja
+
+POST /stores
+
+Enviar:
+
+{
+  "name": "Nome da loja",
+  "slug": "nome-da-loja",
+  "description": "Descrição opcional",
+  "whatsappNumber": "5511999999999"
+}
+
+A API define o proprietário pelo token e inicia o período de teste. Não envie owner_id.
+
+Consultar a própria loja
+
+GET /stores/me
+
+Retorna dados da loja e campos básicos da assinatura, incluindo estado e datas do período.
+
+Atualizar a própria loja
+
+PATCH /stores/me
+
+Campos aceitos:
+
+{
+  "name": "Novo nome",
+  "slug": "novo-slug",
+  "description": "Descrição",
+  "whatsappNumber": "5511999999999",
+  "primaryColor": "#2563eb",
+  "secondaryColor": "#111827"
+}
+
+Envie somente os campos alterados. Slugs devem usar letras minúsculas, números e hífens.
+
+Verificar disponibilidade de slug
+
+GET /stores/check-slug?slug=minha-loja
+
+Resposta inclui available: true/false. A criação/alteração ainda pode conflitar se outra conta reservar o slug ao mesmo tempo; trate 409 CONFLICT.
+
+Categorias
+
+- GET /categories?limit=50&offset=0
+- POST /categories
+
+{
+  "name": "Acessórios",
+  "slug": "acessorios",
+  "displayOrder": 0
+}
+
+- PATCH /categories/:id — campos: name, slug, displayOrder, isActive.
+- DELETE /categories/:id — desativa a categoria; não apaga definitivamente.
+
+Produtos
+
+- GET /products?limit=50&offset=0&active=true
+- POST /products
+
+{
+  "name": "Caneca artesanal",
+  "slug": "caneca-artesanal",
+  "description": "Descrição opcional",
+  "priceCents": 4990,
+  "promotionalPriceCents": 4290,
+  "categoryId": "<uuid-ou-null>",
+  "imagePath": null,
+  "availabilityStatus": "available",
+  "isFeatured": false,
+  "isActive": true,
+  "displayOrder": 0
+}
+
+Valores monetários são inteiros em centavos. O preço promocional deve ser menor que o preço normal. imagePath pode ser armazenado como dado, mas o upload ainda não está implementado; não envie Base64 nem presuma que há URL assinada.
+
+- GET /products/:id
+- PATCH /products/:id — envie somente os campos que mudaram.
+- DELETE /products/:id — desativa o produto.
+
+A API limita produtos e categorias conforme configuração. Trate 409 PRODUCT_LIMIT_REACHED e 409 CATEGORY_LIMIT_REACHED com mensagens adequadas.
+
+Métricas
+
+GET /metrics
+
+Retorna contagens agregadas por dia dos últimos 30 dias.
+
+CATÁLOGO PÚBLICO
+
+Não exige token. O frontend público deve consultar:
+
+- GET /public/stores/:slug
+- GET /public/stores/:slug/categories
+- GET /public/stores/:slug/products?limit=50&offset=0
+- GET /public/stores/:slug/products?category=slug-da-categoria
+- GET /public/stores/:slug/products/:productSlug
+
+Catálogos de lojas suspensas ou com período de assinatura expirado retornam 404 CATALOG_NOT_FOUND. Produtos públicos precisam estar ativos e disponíveis.
+
+Registrar eventos agregados
+
+O frontend pode enviar:
+
+POST /public/stores/:slug/events
+
+Eventos aceitos:
+
+{ "type": "page_view" }
+
+{ "type": "product_view", "productId": "<uuid>" }
+
+{ "type": "whatsapp_click" }
+
+Não envie nome, telefone, endereço ou outros dados pessoais do comprador. O endpoint registra apenas totais diários; aplique debounce no frontend para evitar contagens repetidas em cada renderização.
+
+FLUXO DO PEDIDO PELO WHATSAPP
+
+Implemente o carrinho apenas no frontend. Ao clicar em “Pedir pelo WhatsApp”:
+
+1. Use o whatsappNumber retornado pela API.
+2. Monte a mensagem com nome do produto, quantidade e valores exibidos.
+3. Abra o link https://wa.me/<numero>?text=<mensagem-codificada>.
+4. Envie o evento whatsapp_click sem dados pessoais.
+
+O frontend não deve criar pagamento nem afirmar que o pedido foi registrado pela API.
+
+UX E TRATAMENTO DE FALHAS
+
+- Mostre estados de carregamento, lista vazia e erro.
+- Trate 401 pedindo novo login; 404 como loja/produto indisponível; 409 como conflito/limite; 503 CATALOG_DISABLED como serviço ainda não habilitado.
+- Não mostre request_id como mensagem ao usuário; mantenha-o disponível para suporte.
+- Nunca coloque tokens, segredos do Supabase ou credenciais do Mercado Pago em logs ou código do navegador.
+- Não presuma que imagem pode ser enviada até existir o fluxo de Storage assinado.
+- Não implemente telas de cobrança até a API oferecer endpoints de assinatura.
+
+ENTREGA
+
+Inclua:
+- Configuração da URL da API e da URL pública do frontend por ambiente.
+- Cliente HTTP central que injete o token Supabase nas chamadas privadas.
+- Tipos/interfaces de resposta com base apenas nos campos documentados.
+- Tratamento dos estados de autenticação, catálogo expirado e limites comerciais.
+- Testes dos fluxos principais do painel, catálogo público e montagem de link WhatsApp.
+- Lista de endpoints realmente usados pelo frontend e quaisquer lacunas encontradas.
+
+Antes de publicar, informe a origem exata do frontend para configurar CORS na API. Não tente ativar CATALOG_ENABLED nem fazer deploy automaticamente.
