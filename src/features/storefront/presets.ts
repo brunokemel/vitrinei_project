@@ -20,6 +20,15 @@ export const businessCategories: Array<{ value: BusinessCategory; label: string 
   { value: 'general', label: 'Outro tipo de loja' },
 ]
 
+export const productCategorySuggestions: Record<BusinessCategory, string[]> = {
+  fashion: ['Blusas', 'Calças', 'Vestidos', 'Bolsas', 'Acessórios', 'Calçados', 'Moda íntima'],
+  food: ['Bolos', 'Doces', 'Salgados', 'Marmitas', 'Bebidas', 'Pães', 'Combos'],
+  beauty: ['Cuidados com a pele', 'Maquiagem', 'Cabelos', 'Perfumes', 'Unhas', 'Acessórios', 'Kits'],
+  home: ['Decoração', 'Cozinha', 'Mesa posta', 'Organização', 'Iluminação', 'Têxteis', 'Móveis'],
+  jewelry: ['Brincos', 'Colares', 'Anéis', 'Pulseiras', 'Joias personalizadas', 'Artesanato', 'Kits'],
+  general: ['Mais vendidos', 'Novidades', 'Acessórios', 'Presentes', 'Kits', 'Promoções'],
+}
+
 export const storefrontTemplates: Array<{ value: StorefrontTemplate; label: string; description: string }> = [
   { value: 'grid', label: 'Grade visual', description: 'Destaque as fotos e facilite a exploração do catálogo.' },
   { value: 'quick-list', label: 'Lista rápida', description: 'Mostre imagem, nome, preço e ação em linhas compactas.' },

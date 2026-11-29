@@ -73,9 +73,25 @@ export function deactivateLocalDemoCategory(id: string) {
   updateLocalDemoCategory(id, { isActive: false })
 }
 
+function resolveLocalDemoCategory(name?: string | null, categoryId?: string | null) {
+  if (!name?.trim()) return localDemoCategories.find(item => item.id === categoryId) ?? null
+  const trimmed = name.trim()
+  const slug = trimmed.toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')
+  if (!slug) throw new Error('Informe uma categoria com letras ou números.')
+  const existing = localDemoCategories.find(item => item.slug === slug)
+  if (existing) {
+    existing.isActive = true
+    return existing
+  }
+  const created = { id: newDemoId('category'), name: trimmed, slug, displayOrder: localDemoCategories.length, isActive: true }
+  localDemoCategories.push(created)
+  return created
+}
+
 export function createLocalDemoProduct(input: CreateProductPayload): ProductRecord {
-  const category = localDemoCategories.find(item => item.id === input.categoryId) ?? null
-  const product = { ...input, id: newDemoId('product'), category }
+  const category = resolveLocalDemoCategory(input.categoryName, input.categoryId)
+  const { categoryName: _categoryName, ...fields } = input
+  const product = { ...fields, categoryId: category?.id ?? null, id: newDemoId('product'), category }
   localDemoProducts.push(product)
   return { ...product }
 }
@@ -87,8 +103,13 @@ export function getLocalDemoProduct(id: string) {
 export function updateLocalDemoProduct(id: string, patch: UpdateProductPayload): ProductRecord {
   const index = localDemoProducts.findIndex(product => product.id === id)
   if (index < 0) throw new Error('Produto local não encontrado.')
-  const updated = { ...localDemoProducts[index], ...patch }
-  updated.category = localDemoCategories.find(item => item.id === updated.categoryId) ?? null
+  const { categoryName, ...fields } = patch
+  const updated = { ...localDemoProducts[index], ...fields }
+  if (categoryName !== undefined) {
+    const category = resolveLocalDemoCategory(categoryName)
+    updated.categoryId = category?.id ?? null
+    updated.category = category
+  } else updated.category = localDemoCategories.find(item => item.id === updated.categoryId) ?? null
   localDemoProducts[index] = updated
   return { ...updated }
 }

@@ -67,6 +67,7 @@ export type UpdateCategoryPayload = Partial<Pick<CategoryRecord, 'name' | 'slug'
 export type CreateProductPayload = Pick<ProductRecord, 'name' | 'slug' | 'priceCents' | 'categoryId' | 'imagePath' | 'availabilityStatus' | 'isFeatured' | 'isActive' | 'displayOrder'> & {
   description?: string
   promotionalPriceCents?: number
+  categoryName?: string | null
 }
 export type UpdateProductPayload = Partial<Omit<CreateProductPayload, 'promotionalPriceCents'>> & { promotionalPriceCents?: number | null }
 
