@@ -4,8 +4,11 @@ import type {
   CreateCategoryPayload,
   CreateProductPayload,
   CreateStorePayload,
+  DiscoveryResponse,
   MetricsRecord,
   ProductRecord,
+  StoreReviewRecord,
+  StoreReviewsResponse,
   StoreRecord,
   UpdateCategoryPayload,
   UpdateProductPayload,
@@ -82,6 +85,40 @@ export const catalogApi = {
       whatsappClicks: Number(row.whatsappClicks),
     })) as MetricsRecord[]
   },
+
+  createStoreCoverImageUpload: () => readData(api<Envelope<{ path: string; token: string }>>('/stores/me/cover-image-upload', { method: 'POST' }, true)),
+
+  getDiscovery: async (query?: string) => {
+    const normalized = query?.trim() || ''
+    if (isLocalDemoActive()) {
+      let store: StoreRecord | null = null
+      try { store = getLocalDemoStore() } catch { /* local demo store has not been created yet */ }
+      const matches = (value: string) => !normalized || value.toLocaleLowerCase().includes(normalized.toLocaleLowerCase())
+      const stores = store && matches(`${store.name} ${store.description ?? ''}`) ? [{ ...store, ratingAverage: 0, ratingCount: 0, recommendationScore: 4 }] : []
+      const products = store && normalized ? localDemoProducts.filter(item => item.isActive && matches(`${item.name} ${item.description ?? ''} ${item.category?.name ?? ''} ${store!.name}`)).map(item => ({
+        id: item.id, name: item.name, slug: item.slug, description: item.description ?? null, priceCents: item.priceCents,
+        promotionalPriceCents: item.promotionalPriceCents ?? null, imagePath: item.imagePath, categoryName: item.category?.name ?? null,
+        categorySlug: item.category?.slug ?? null, storeName: store!.name, storeSlug: store!.slug, ratingAverage: 0, ratingCount: 0,
+      })) : []
+      const categories = store && normalized ? localDemoCategories.filter(item => item.isActive && matches(`${item.name} ${store!.name}`)).map(item => ({ id: item.id, name: item.name, slug: item.slug, storeName: store!.name, storeSlug: store!.slug })) : []
+      return { query: normalized || null, stores, products, categories } satisfies DiscoveryResponse
+    }
+    const params = new URLSearchParams()
+    if (normalized) params.set('q', normalized)
+    const search = params.toString()
+    return camelCaseKeys(await readData(api<Envelope<unknown>>(`/public/discovery${search ? `?${search}` : ''}`))) as DiscoveryResponse
+  },
+  getPublicStoreReviews: async (slug: string, params?: ListParams) => {
+    if (isLocalDemoActive() && slug === localDemoStore.slug) return { summary: { averageRating: 0, reviewCount: 0 }, items: [], limit: params?.limit ?? 10, offset: params?.offset ?? 0 }
+    const data = await readData(api<Envelope<unknown>>(`/public/stores/${encodeURIComponent(slug)}/reviews${listQuery({ limit: 10, ...params })}`))
+    return camelCaseKeys(data) as StoreReviewsResponse
+  },
+  getMyStoreReview: async (slug: string) => {
+    const data = await readData(api<Envelope<{ review: ApiRecord | null }>>(`/stores/${encodeURIComponent(slug)}/reviews/me`, {}, true))
+    return data.review ? camelCaseKeys(data.review) as StoreReviewRecord : null
+  },
+  saveStoreReview: (slug: string, body: { rating: number; comment: string }) =>
+    readRecord<StoreReviewRecord>(api<Envelope<ApiRecord>>(`/stores/${encodeURIComponent(slug)}/reviews`, { method: 'POST', body: JSON.stringify(body) }, true), 'review'),
 
   getPublicStore: (slug: string) => isLocalDemoActive() && slug === localDemoStore.slug ? Promise.resolve(getLocalDemoStore()) : readRecord<StoreRecord>(api<Envelope<ApiRecord>>(`/public/stores/${encodeURIComponent(slug)}`), 'store'),
   getPublicCategories: (slug: string, params?: ListParams) => isLocalDemoActive() && slug === localDemoStore.slug ? Promise.resolve(demoList(localDemoCategories.filter(category => category.isActive), params)) : readItems<CategoryRecord>(api<Envelope<{ items: unknown[] }>>(`/public/stores/${encodeURIComponent(slug)}/categories${listQuery(params)}`)),

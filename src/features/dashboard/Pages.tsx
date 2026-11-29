@@ -10,7 +10,7 @@ import { useApp } from '../../contexts/AppContext'
 import { apiMessage } from '../../services/api/client'
 import { catalogApi } from '../../services/api/catalog'
 import { formatPrice, slugify } from '../products/data'
-import { getProductImageUrl, optimizeProductImage, uploadProductImage } from '../products/images'
+import { getProductImageUrl, optimizeProductImage, uploadProductImage, uploadStoreCoverImage } from '../products/images'
 import type { CategoryRecord, CreateCategoryPayload, CreateProductPayload, ProductRecord, StoreRecord, UpdateProductPayload, UpdateStorePayload } from '../../types'
 import { businessCategories, storefrontPresets, storefrontTemplates } from '../storefront/presets'
 import { Button, Eyebrow, FieldLabel, Input } from '../../components/ui/Primitives'
@@ -79,11 +79,90 @@ export function CategoriesPage(){
 export function MetricsPage(){const query=useQuery({queryKey:['metrics'],queryFn:catalogApi.getMetrics});if(query.isLoading)return <LoadingState label="Consultando os últimos 30 dias…"/>;if(query.isError)return <ErrorState error={query.error}/>;const totals=metricTotals(query.data);return <><Title><div><Eyebrow>Visão geral</Eyebrow><h1>Estatísticas</h1><p>Contagens agregadas retornadas pela API.</p></div></Title>{totals.length?<Stats>{totals.map(([key,value])=><Stat key={key}><small>{metricLabel(key)}</small><strong>{value}</strong><span>Últimos 30 dias</span></Stat>)}</Stats>:<Panel><h2>Resposta de métricas recebida</h2><p style={{fontSize:13,color:'#777'}}>O contrato não especifica os nomes dos campos retornados. Nenhuma contagem é presumida pelo frontend.</p></Panel>}</>}
 
 export function DashboardInfoPage(){
-  const path=useLocation().pathname;const {user,signOut}=useApp();const storeQ=useQuery({queryKey:['store','me'],queryFn:catalogApi.getMyStore});const queryClient=useQueryClient();const [message,setMessage]=useState('');const [success,setSuccess]=useState(false);const store=storeQ.data
-  const formSchema=z.object({name:z.string().min(2,'Informe o nome.'),slug:z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/,'Use letras minúsculas, números e hífens.'),description:z.string(),whatsappNumber:z.string().regex(/^\d{10,15}$/,'Informe DDI e DDD, somente números.'),primaryColor:z.string(),secondaryColor:z.string(),businessCategory:z.enum(['fashion','food','beauty','home','jewelry','general']),storefrontTemplate:z.enum(['grid','quick-list','editorial']),storefrontTheme:z.enum(['light','dark']),storefrontFont:z.enum(['modern','elegant','friendly']),storefrontCorners:z.enum(['rounded','straight'])});type Values=z.infer<typeof formSchema>;const {register,handleSubmit,formState:{errors,isSubmitting},reset,setValue}=useForm<Values>({resolver:zodResolver(formSchema)});useEffect(()=>{if(store)reset({name:store.name,slug:store.slug,description:store.description??'',whatsappNumber:store.whatsappNumber??'',primaryColor:store.primaryColor??'#702f38',secondaryColor:store.secondaryColor??'#28231f',businessCategory:store.businessCategory??'general',storefrontTemplate:store.storefrontTemplate??'grid',storefrontTheme:store.storefrontTheme??'light',storefrontFont:store.storefrontFont??'modern',storefrontCorners:store.storefrontCorners??'rounded'})},[store,reset])
-  const save=handleSubmit(async values=>{if(!store)return;setMessage('');setSuccess(false);try{if(values.slug!==store.slug){const result=await catalogApi.checkSlug(values.slug);if(!result.available)throw new Error('Esse endereço já está em uso.')}const patch:UpdateStorePayload={};for(const key of ['name','slug','description','whatsappNumber','primaryColor','secondaryColor','businessCategory','storefrontTemplate','storefrontTheme','storefrontFont','storefrontCorners'] as const){const next=values[key];const previous=store[key]??'';if(next!==previous)Object.assign(patch,{[key]:next})}if(Object.keys(patch).length)await catalogApi.updateMyStore(patch);await queryClient.invalidateQueries({queryKey:['store','me']});setMessage('Dados da loja atualizados.');setSuccess(true)}catch(error){setMessage(apiMessage(error))}})
-  if(storeQ.isLoading)return <LoadingState label="Carregando sua loja…"/>;if(storeQ.isError)return <ErrorState error={storeQ.error}/>;if(!store)return <ErrorState error={new Error('Não foi possível carregar sua loja.')}/>
+  const path=useLocation().pathname
+  const {user,signOut}=useApp()
+  const storeQ=useQuery({queryKey:['store','me'],queryFn:catalogApi.getMyStore})
+  const queryClient=useQueryClient()
+  const [message,setMessage]=useState('')
+  const [success,setSuccess]=useState(false)
+  const [coverFile,setCoverFile]=useState<File|null>(null)
+  const [coverPreview,setCoverPreview]=useState<string|null>(null)
+  const [coverRemoved,setCoverRemoved]=useState(false)
+  const [coverOptimizing,setCoverOptimizing]=useState(false)
+  const [coverError,setCoverError]=useState('')
+  const store=storeQ.data
+  const formSchema=z.object({name:z.string().min(2,'Informe o nome.'),slug:z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/,'Use letras minúsculas, números e hífens.'),description:z.string(),whatsappNumber:z.string().regex(/^\d{10,15}$/,'Informe DDI e DDD, somente números.'),primaryColor:z.string(),secondaryColor:z.string(),businessCategory:z.enum(['fashion','food','beauty','home','jewelry','general']),storefrontTemplate:z.enum(['grid','quick-list','editorial']),storefrontTheme:z.enum(['light','dark']),storefrontFont:z.enum(['modern','elegant','friendly']),storefrontCorners:z.enum(['rounded','straight'])})
+  type Values=z.infer<typeof formSchema>
+  const {register,handleSubmit,formState:{errors,isSubmitting},reset,setValue}=useForm<Values>({resolver:zodResolver(formSchema)})
+
+  useEffect(()=>{
+    if(!store)return
+    reset({name:store.name,slug:store.slug,description:store.description??'',whatsappNumber:store.whatsappNumber??'',primaryColor:store.primaryColor??'#702f38',secondaryColor:store.secondaryColor??'#28231f',businessCategory:store.businessCategory??'general',storefrontTemplate:store.storefrontTemplate??'grid',storefrontTheme:store.storefrontTheme??'light',storefrontFont:store.storefrontFont??'modern',storefrontCorners:store.storefrontCorners??'rounded'})
+    setCoverFile(null)
+    setCoverRemoved(false)
+    setCoverPreview(getProductImageUrl(store.coverImagePath))
+  },[store,reset])
+  useEffect(()=>()=>{if(coverPreview?.startsWith('blob:'))URL.revokeObjectURL(coverPreview)},[coverPreview])
+
+  const save=handleSubmit(async values=>{
+    if(!store)return
+    setMessage('');setSuccess(false)
+    try{
+      if(values.slug!==store.slug){const result=await catalogApi.checkSlug(values.slug);if(!result.available)throw new Error('Esse endereço já está em uso.')}
+      const patch:UpdateStorePayload={}
+      for(const key of ['name','slug','description','whatsappNumber','primaryColor','secondaryColor','businessCategory','storefrontTemplate','storefrontTheme','storefrontFont','storefrontCorners'] as const){const next=values[key];const previous=store[key]??'';if(next!==previous)Object.assign(patch,{[key]:next})}
+      if(coverFile)patch.coverImagePath=await uploadStoreCoverImage(coverFile)
+      else if(coverRemoved)patch.coverImagePath=null
+      if(Object.keys(patch).length)await catalogApi.updateMyStore(patch)
+      await queryClient.invalidateQueries({queryKey:['store','me']})
+      setMessage('Dados da loja atualizados.');setSuccess(true)
+    }catch(error){setMessage(apiMessage(error))}
+  })
+
+  const chooseCover=(file?:File)=>{
+    if(!file)return
+    setCoverError('');setCoverOptimizing(true)
+    void optimizeProductImage(file).then(optimized=>{
+      setCoverFile(optimized);setCoverRemoved(false);setCoverPreview(URL.createObjectURL(optimized))
+    }).catch(error=>setCoverError(apiMessage(error))).finally(()=>setCoverOptimizing(false))
+  }
+  const removeCover=()=>{
+    setCoverFile(null);setCoverPreview(null);setCoverRemoved(true);setCoverError('')
+  }
+
+  if(storeQ.isLoading)return <LoadingState label="Carregando sua loja…"/>
+  if(storeQ.isError)return <ErrorState error={storeQ.error}/>
+  if(!store)return <ErrorState error={new Error('Não foi possível carregar sua loja.')}/>
   if(path.includes('/pedidos'))return <><Title><div><Eyebrow>Painel</Eyebrow><h1>Pedidos</h1><p>Os pedidos são finalizados diretamente no WhatsApp.</p></div></Title><Panel><h2>Não há registro de pedidos na API</h2><p style={{fontSize:13,color:'#777'}}>O catálogo monta a mensagem e encaminha o comprador para o WhatsApp da loja. A API não possui endpoint de pedidos ou checkout.</p></Panel></>
   if(path.includes('/conta'))return <><Title><div><Eyebrow>Painel</Eyebrow><h1>Minha conta</h1><p>Conta autenticada pelo Supabase.</p></div></Title><Panel><h2>{user?.name}</h2><p style={{fontSize:13,color:'#777'}}>{user?.email}</p><Button $variant="outline" onClick={()=>void signOut()}><LogOut size={15}/> Sair da conta</Button></Panel></>
-  return <><Title><div><Eyebrow>Painel</Eyebrow><h1>Minha vitrine</h1><p>Atualize os dados públicos da sua loja.</p></div><StoreLink store={store}/></Title><Form onSubmit={save}><FieldLabel>Nome da loja<Input {...register('name')}/>{errors.name&&<small style={{color:'#a74335'}}>{errors.name.message}</small>}</FieldLabel><FieldLabel>Slug público<Input {...register('slug')}/>{errors.slug&&<small style={{color:'#a74335'}}>{errors.slug.message}</small>}</FieldLabel><FieldLabel>WhatsApp com DDI e DDD<Input {...register('whatsappNumber')}/>{errors.whatsappNumber&&<small style={{color:'#a74335'}}>{errors.whatsappNumber.message}</small>}</FieldLabel><FieldLabel>Tipo de loja<select {...register('businessCategory',{onChange:event=>{const preset=storefrontPresets[event.target.value as Values['businessCategory']];setValue('storefrontTemplate',preset.template);setValue('storefrontTheme',preset.theme);setValue('storefrontFont',preset.font);setValue('storefrontCorners',preset.corners);setValue('primaryColor',preset.primaryColor);setValue('secondaryColor',preset.secondaryColor)}})}>{businessCategories.map(option=><option key={option.value} value={option.value}>{option.label}</option>)}</select><span style={{fontSize:11,color:'#888'}}>A categoria sugere um estilo; você pode escolher qualquer estrutura.</span></FieldLabel><FieldLabel>Estrutura da vitrine<select {...register('storefrontTemplate')}>{storefrontTemplates.map(option=><option key={option.value} value={option.value}>{option.label}</option>)}</select></FieldLabel><FieldLabel>Cor de destaque<Input type="color" {...register('primaryColor')}/></FieldLabel><FieldLabel>Cor secundária<Input type="color" {...register('secondaryColor')}/></FieldLabel><FieldLabel>Estilo visual<select {...register('storefrontTheme')}><option value="light">Claro</option><option value="dark">Escuro</option></select></FieldLabel><FieldLabel>Tipografia<select {...register('storefrontFont')}><option value="modern">Moderna</option><option value="elegant">Elegante</option><option value="friendly">Amigável</option></select></FieldLabel><FieldLabel>Estilo dos cantos<select {...register('storefrontCorners')}><option value="rounded">Arredondados</option><option value="straight">Retos</option></select></FieldLabel><FieldLabel className="wide">Descrição<textarea {...register('description')}/></FieldLabel>{message&&<p className="wide" role="status" style={{color:success?'#426c52':'#a74335',fontSize:13}}>{message}</p>}<div className="wide" style={{display:'flex',justifyContent:'flex-end'}}><Button type="submit" $variant="dark" disabled={isSubmitting}>{isSubmitting?'Salvando…':'Salvar alterações'} <ArrowUpRight size={15}/></Button></div></Form></>
+
+  const currentCover=coverRemoved?null:coverPreview||getProductImageUrl(store.coverImagePath)
+  return <>
+    <Title><div><Eyebrow>Painel</Eyebrow><h1>Minha vitrine</h1><p>Atualize os dados públicos da sua loja.</p></div><StoreLink store={store}/></Title>
+    <Form onSubmit={save}>
+      <FieldLabel>Nome da loja<Input {...register('name')}/>{errors.name&&<small style={{color:'#a74335'}}>{errors.name.message}</small>}</FieldLabel>
+      <FieldLabel>Slug público<Input {...register('slug')}/>{errors.slug&&<small style={{color:'#a74335'}}>{errors.slug.message}</small>}</FieldLabel>
+      <FieldLabel>WhatsApp com DDI e DDD<Input {...register('whatsappNumber')}/>{errors.whatsappNumber&&<small style={{color:'#a74335'}}>{errors.whatsappNumber.message}</small>}</FieldLabel>
+      <FieldLabel>Tipo de loja<select {...register('businessCategory',{onChange:event=>{const preset=storefrontPresets[event.target.value as Values['businessCategory']];setValue('storefrontTemplate',preset.template);setValue('storefrontTheme',preset.theme);setValue('storefrontFont',preset.font);setValue('storefrontCorners',preset.corners);setValue('primaryColor',preset.primaryColor);setValue('secondaryColor',preset.secondaryColor)}})}>{businessCategories.map(option=><option key={option.value} value={option.value}>{option.label}</option>)}</select><span style={{fontSize:11,color:'#888'}}>A categoria sugere um estilo; você pode escolher qualquer estrutura.</span></FieldLabel>
+      <FieldLabel>Estrutura da vitrine<select {...register('storefrontTemplate')}>{storefrontTemplates.map(option=><option key={option.value} value={option.value}>{option.label}</option>)}</select></FieldLabel>
+      <FieldLabel>Cor de destaque<Input type="color" {...register('primaryColor')}/></FieldLabel>
+      <FieldLabel>Cor secundária<Input type="color" {...register('secondaryColor')}/></FieldLabel>
+      <FieldLabel>Estilo visual<select {...register('storefrontTheme')}><option value="light">Claro</option><option value="dark">Escuro</option></select></FieldLabel>
+      <FieldLabel>Tipografia<select {...register('storefrontFont')}><option value="modern">Moderna</option><option value="elegant">Elegante</option><option value="friendly">Amigável</option></select></FieldLabel>
+      <FieldLabel>Estilo dos cantos<select {...register('storefrontCorners')}><option value="rounded">Arredondados</option><option value="straight">Retos</option></select></FieldLabel>
+      <div className="wide" style={{display:'grid',gap:10}}>
+        <FieldLabel>Imagem de destaque
+          <Input type="file" accept="image/jpeg,image/png,image/webp" disabled={coverOptimizing||isSubmitting} onChange={event=>chooseCover(event.target.files?.[0])}/>
+          <span style={{fontSize:11,color:'#888'}}>JPG, PNG ou WebP · até 12 MB antes da otimização · armazenada em WebP até 800×800 e 150 KB.</span>
+          {coverOptimizing&&<small role="status">Otimizando imagem…</small>}
+          {coverError&&<small role="alert" style={{color:'#a74335'}}>{coverError}</small>}
+        </FieldLabel>
+        {currentCover&&<img src={currentCover} alt={`Imagem de destaque de ${store.name}`} style={{width:'min(100%,420px)',height:220,objectFit:'cover',borderRadius:14,background:'#f2f0ec'}}/>}
+        {(currentCover||coverFile)&&<Button type="button" $variant="outline" onClick={removeCover}>Remover imagem</Button>}
+      </div>
+      <FieldLabel className="wide">Descrição<textarea {...register('description')}/></FieldLabel>
+      {message&&<p className="wide" role="status" style={{color:success?'#426c52':'#a74335',fontSize:13}}>{message}</p>}
+      <div className="wide" style={{display:'flex',justifyContent:'flex-end'}}><Button type="submit" $variant="dark" disabled={isSubmitting||coverOptimizing}>{coverOptimizing?'Otimizando imagem…':isSubmitting?'Salvando…':'Salvar alterações'} <ArrowUpRight size={15}/></Button></div>
+    </Form>
+  </>
 }

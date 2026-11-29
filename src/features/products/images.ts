@@ -59,6 +59,22 @@ export async function uploadProductImage(productId: string, file: File): Promise
   return path
 }
 
+export async function uploadStoreCoverImage(file: File): Promise<string> {
+  if (file.type !== 'image/webp' || file.size > maxOutputBytes) throw new Error('A imagem de destaque precisa estar otimizada em WebP e ter até 150 KB.')
+  if (isLocalDemoActive()) {
+    const path = `local-demo/store-cover/${crypto.randomUUID()}.webp`
+    registerLocalDemoImage(path, URL.createObjectURL(file))
+    return path
+  }
+  const { path, token } = await catalogApi.createStoreCoverImageUpload()
+  const { error } = await requireSupabase().storage.from(bucket).uploadToSignedUrl(path, token, file, {
+    contentType: 'image/webp',
+    cacheControl: '31536000',
+  })
+  if (error) throw error
+  return path
+}
+
 export function getProductImageUrl(path: string | null | undefined): string | null {
   if (!path) return null
   if (isLocalDemoActive()) return getLocalDemoImageUrl(path)

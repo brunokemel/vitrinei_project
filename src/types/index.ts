@@ -29,6 +29,11 @@ export type StoreRecord = {
   description?: string | null
   whatsappNumber?: string | null
   logoPath?: string | null
+  coverImagePath?: string | null
+  ratingAverage?: number
+  ratingCount?: number
+  recommendationScore?: number
+  recentWhatsappClicks?: number
   primaryColor?: string | null
   secondaryColor?: string | null
   businessCategory?: BusinessCategory
@@ -56,7 +61,7 @@ export type CartLine = { product: Product; quantity: number; storeSlug: string }
 export type CreateStorePayload = Pick<StoreRecord, 'name' | 'slug' | 'whatsappNumber'> & Partial<Pick<StoreRecord, 'primaryColor' | 'secondaryColor' | 'businessCategory' | 'storefrontTemplate' | 'storefrontTheme' | 'storefrontFont' | 'storefrontCorners'>> & {
   description?: string
 }
-export type UpdateStorePayload = Partial<Pick<StoreRecord, 'name' | 'slug' | 'description' | 'whatsappNumber' | 'primaryColor' | 'secondaryColor' | 'businessCategory' | 'storefrontTemplate' | 'storefrontTheme' | 'storefrontFont' | 'storefrontCorners'>>
+export type UpdateStorePayload = Partial<Pick<StoreRecord, 'name' | 'slug' | 'description' | 'whatsappNumber' | 'coverImagePath' | 'primaryColor' | 'secondaryColor' | 'businessCategory' | 'storefrontTemplate' | 'storefrontTheme' | 'storefrontFont' | 'storefrontCorners'>>
 export type CreateCategoryPayload = Pick<CategoryRecord, 'name' | 'slug' | 'displayOrder'>
 export type UpdateCategoryPayload = Partial<Pick<CategoryRecord, 'name' | 'slug' | 'displayOrder' | 'isActive'>>
 export type CreateProductPayload = Pick<ProductRecord, 'name' | 'slug' | 'priceCents' | 'categoryId' | 'imagePath' | 'availabilityStatus' | 'isFeatured' | 'isActive' | 'displayOrder'> & {
@@ -72,3 +77,18 @@ export type MetricsRecord = {
   whatsappClicks: number
 }
 export type MetricsResponse = MetricsRecord[]
+
+export type StoreReviewRecord = { rating: number; comment: string | null; createdAt: string; updatedAt: string }
+export type StoreReviewsResponse = {
+  summary: { averageRating: number; reviewCount: number }
+  items: StoreReviewRecord[]
+  limit: number
+  offset: number
+}
+export type DiscoveryProductRecord = {
+  id: string; name: string; slug: string; description: string | null; priceCents: number
+  promotionalPriceCents: number | null; imagePath: string | null; categoryName: string | null
+  categorySlug: string | null; storeName: string; storeSlug: string; ratingAverage: number; ratingCount: number
+}
+export type DiscoveryCategoryRecord = { id: string; name: string; slug: string; storeName: string; storeSlug: string }
+export type DiscoveryResponse = { query: string | null; stores: StoreRecord[]; products: DiscoveryProductRecord[]; categories: DiscoveryCategoryRecord[] }
