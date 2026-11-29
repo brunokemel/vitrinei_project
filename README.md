@@ -22,7 +22,15 @@ VITE_SUPABASE_ANON_KEY=sua-chave-anon-publica
 VITE_DEMO_STORE_SLUG=
 ```
 
-`VITE_API_BASE_URL` é a origem da API (o cliente acrescenta `/api/v1/catalog`). `VITE_PUBLIC_APP_URL` é a origem usada nos redirects de recuperação de senha e deve corresponder à origem autorizada no Supabase. A chave anon do Supabase é pública; nunca coloque service role, tokens de acesso ou credenciais de pagamento em variáveis `VITE_`. `VITE_DEMO_STORE_SLUG` é opcional e aponta para uma loja real ativa exibida em `/demonstracao`.
+`VITE_API_BASE_URL` é a origem da API (o cliente acrescenta `/api/v1/catalog`). `VITE_PUBLIC_APP_URL` é a origem usada nos redirects de confirmação e recuperação; use `http://localhost:5173` em desenvolvimento e `https://vitrineii.com.br` em produção, cada uma autorizada no Supabase. A chave anon do Supabase é pública; nunca coloque service role, tokens de acesso ou credenciais de pagamento em variáveis `VITE_`. `VITE_DEMO_STORE_SLUG` é opcional e aponta para uma loja real ativa exibida em `/demonstracao`.
+
+## Autenticação Supabase
+
+O frontend usa um cliente Supabase compartilhado com PKCE, sessão persistente e renovação automática. O SDK processa o código PKCE dos redirects; `/auth/callback` é usado na confirmação de cadastro e `/redefinir-senha` na recuperação. O dashboard identifica a conta com `GET /api/v1/catalog/stores/me`; somente a resposta `STORE_NOT_FOUND` leva ao onboarding. A loja e o trial só são criados após o comerciante enviar o formulário de onboarding.
+
+Cadastre no Supabase Auth as URLs exatas por ambiente: `https://vitrineii.com.br/auth/callback`, `https://vitrineii.com.br/redefinir-senha`, `http://localhost:5173/auth/callback` e `http://localhost:5173/redefinir-senha`. Use `https://vitrineii.com.br` como Site URL de produção. O remetente e SMTP Resend, templates de confirmação/redefinição e allowlist CORS da API precisam ser configurados no painel dos respectivos serviços; esta implementação não altera serviços remotos. A origem CORS de produção para a API é `https://vitrineii.com.br`.
+
+O frontend aceita `VITE_SUPABASE_ANON_KEY` já usado pelo projeto; `VITE_SUPABASE_PUBLISHABLE_KEY` também pode ser usado quando provisionado pela equipe. `VITE_API_BASE_URL` ainda precisa receber o host real da API por ambiente: o repositório contém apenas o exemplo `https://api.seudominio.com`, não uma URL de produção confirmada.
 
 ## Contrato integrado
 

@@ -8,7 +8,7 @@ export const publicAppUrl = (import.meta.env.VITE_PUBLIC_APP_URL as string | und
 
 export const supabase = isSupabaseConfigured
   ? createClient(supabaseUrl!, supabaseAnonKey!, {
-      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
+      auth: { flowType: 'pkce', persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
     })
   : null
 
