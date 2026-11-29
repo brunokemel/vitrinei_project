@@ -2,7 +2,7 @@ import { catalogApi } from '../../services/api/catalog'
 import { isLocalDemoActive, getLocalDemoImageUrl, registerLocalDemoImage } from '../../services/demo/localDemo'
 import { requireSupabase } from '../../services/auth/supabase'
 
-const bucket = 'catalog-product-images'
+const bucket = (import.meta.env.VITE_CATALOG_STORAGE_BUCKET as string | undefined)?.trim() || 'catalog-product-images'
 const maxInputBytes = 12 * 1024 * 1024
 const maxOutputBytes = 153_600
 const maxDimension = 800
