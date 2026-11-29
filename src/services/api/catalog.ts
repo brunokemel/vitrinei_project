@@ -53,6 +53,9 @@ async function readItems<T>(request: Promise<Envelope<{ items: unknown[] }>>): P
 }
 
 export const catalogApi = {
+  sendContactMessage: (body: { name: string; email: string; message: string; website: string }) =>
+    readData(api<Envelope<{ accepted: boolean }>>('/api/v1/contact', { method: 'POST', body: JSON.stringify(body) })),
+
   getMyStore: () => isLocalDemoActive() ? Promise.resolve().then(getLocalDemoStore) : readRecord<StoreRecord>(api<Envelope<ApiRecord>>('/stores/me', {}, true), 'store'),
   createStore: (body: CreateStorePayload) => isLocalDemoActive() ? Promise.resolve(createLocalDemoStore(body)) : readRecord<StoreRecord>(api<Envelope<ApiRecord>>('/stores', { method: 'POST', body: JSON.stringify(body) }, true), 'store'),
   updateMyStore: (body: UpdateStorePayload) => isLocalDemoActive() ? Promise.resolve(updateLocalDemoStore(body)) : readRecord<StoreRecord>(api<Envelope<ApiRecord>>('/stores/me', { method: 'PATCH', body: JSON.stringify(body) }, true), 'store'),

@@ -26,7 +26,8 @@ export async function api<T>(path: string, init: RequestInit = {}, authenticated
     headers.set('Authorization', `Bearer ${accessToken}`)
   }
 
-  const response = await fetch(`${baseUrl}${prefix}${path}`, { ...init, headers, cache: 'no-store' })
+  const endpoint = path.startsWith('/api/v1/') ? path : `${prefix}${path}`
+  const response = await fetch(`${baseUrl}${endpoint}`, { ...init, headers, cache: 'no-store' })
   const payload: unknown = response.status === 204 ? undefined : await response.json().catch(() => undefined)
 
   if (!response.ok) {
