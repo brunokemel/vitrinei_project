@@ -1,6 +1,6 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { signUpMock, confirmSignupMock } = vi.hoisted(() => ({ signUpMock: vi.fn(), confirmSignupMock: vi.fn() }))
 vi.mock('../../contexts/AppContext', () => ({
@@ -13,6 +13,7 @@ vi.mock('../../contexts/AppContext', () => ({
 import { AuthPage } from './AuthPages'
 
 describe('signup form', () => {
+  afterEach(() => cleanup())
   beforeEach(() => { signUpMock.mockReset(); confirmSignupMock.mockReset() })
 
   it('shows the required name field and submits signup after validation', async () => {

@@ -31,6 +31,11 @@ export type StoreRecord = {
   logoPath?: string | null
   primaryColor?: string | null
   secondaryColor?: string | null
+  businessCategory?: BusinessCategory
+  storefrontTemplate?: StorefrontTemplate
+  storefrontTheme?: StorefrontTheme
+  storefrontFont?: StorefrontFont
+  storefrontCorners?: StorefrontCorners
   status?: 'active' | 'suspended'
   plan?: string
   subscriptionStatus?: 'trialing' | 'active' | 'pending' | 'past_due' | 'cancelled' | 'expired'
@@ -38,14 +43,20 @@ export type StoreRecord = {
   currentPeriodEnd?: string | null
 }
 
+export type BusinessCategory = 'fashion' | 'food' | 'beauty' | 'home' | 'jewelry' | 'general'
+export type StorefrontTemplate = 'grid' | 'quick-list' | 'editorial'
+export type StorefrontTheme = 'light' | 'dark'
+export type StorefrontFont = 'modern' | 'elegant' | 'friendly'
+export type StorefrontCorners = 'rounded' | 'straight'
+
 export type Product = ProductRecord
 export type SessionUser = { id: string; email: string; name: string }
 export type CartLine = { product: Product; quantity: number; storeSlug: string }
 
-export type CreateStorePayload = Pick<StoreRecord, 'name' | 'slug' | 'whatsappNumber'> & {
+export type CreateStorePayload = Pick<StoreRecord, 'name' | 'slug' | 'whatsappNumber'> & Partial<Pick<StoreRecord, 'primaryColor' | 'secondaryColor' | 'businessCategory' | 'storefrontTemplate' | 'storefrontTheme' | 'storefrontFont' | 'storefrontCorners'>> & {
   description?: string
 }
-export type UpdateStorePayload = Partial<Pick<StoreRecord, 'name' | 'slug' | 'description' | 'whatsappNumber' | 'primaryColor' | 'secondaryColor'>>
+export type UpdateStorePayload = Partial<Pick<StoreRecord, 'name' | 'slug' | 'description' | 'whatsappNumber' | 'primaryColor' | 'secondaryColor' | 'businessCategory' | 'storefrontTemplate' | 'storefrontTheme' | 'storefrontFont' | 'storefrontCorners'>>
 export type CreateCategoryPayload = Pick<CategoryRecord, 'name' | 'slug' | 'displayOrder'>
 export type UpdateCategoryPayload = Partial<Pick<CategoryRecord, 'name' | 'slug' | 'displayOrder' | 'isActive'>>
 export type CreateProductPayload = Pick<ProductRecord, 'name' | 'slug' | 'priceCents' | 'categoryId' | 'imagePath' | 'availabilityStatus' | 'isFeatured' | 'isActive' | 'displayOrder'> & {
