@@ -2,13 +2,16 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import type { AuthChangeEvent, Session } from '@supabase/supabase-js'
 import type { CartLine, ProductRecord, SessionUser } from '../types'
 import { isSupabaseConfigured, publicAppUrl, requireSupabase, supabase } from '../services/auth/supabase'
+import { isLocalDemoActive, isLocalDemoAvailable, localDemoSignIn, localDemoUser, setLocalDemoActive } from '../services/demo/localDemo'
 
 type AppContextValue = {
   user: SessionUser | null
   authLoading: boolean
+  localDemo: boolean
   passwordRecovery: boolean
   cart: CartLine[]
   signIn: (email: string, password: string) => Promise<void>
+  signInDemo: (username: string, password: string) => void
   signUp: (email: string, password: string, name: string) => Promise<{ needsEmailConfirmation: boolean }>
   resendSignup: (email: string) => Promise<void>
   confirmSignup: (email: string, token: string) => Promise<void>
@@ -30,15 +33,18 @@ function mapUser(session: Session | null): SessionUser | null {
 }
 
 export function AppProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<SessionUser | null>(null)
+  const [user, setUser] = useState<SessionUser | null>(() => isLocalDemoActive() ? localDemoUser : null)
+  const [localDemo, setLocalDemo] = useState(isLocalDemoActive)
   const [authLoading, setAuthLoading] = useState(true)
   const [passwordRecovery, setPasswordRecovery] = useState(false)
   const [cart, setCart] = useState<CartLine[]>(readCart)
 
   useEffect(() => {
+    if (isLocalDemoActive()) { setAuthLoading(false); return }
     if (!supabase) { setAuthLoading(false); return }
     let active = true
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event: AuthChangeEvent, session) => {
+      if (isLocalDemoActive()) return
       setUser(mapUser(session))
       if (session?.user && event !== 'SIGNED_OUT') setCart([])
       if (event === 'PASSWORD_RECOVERY') setPasswordRecovery(true)
@@ -47,6 +53,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     })
     void supabase.auth.getSession().then(({ data, error }) => {
       if (!active) return
+      if (isLocalDemoActive()) { setAuthLoading(false); return }
       if (!error) { setUser(mapUser(data.session)); if (data.session) setCart([]) }
       setAuthLoading(false)
     })
@@ -56,10 +63,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => { localStorage.setItem('vitrineii-cart', JSON.stringify(cart)) }, [cart])
 
   const value = useMemo<AppContextValue>(() => ({
-    user, authLoading, passwordRecovery, cart,
+    user, authLoading, localDemo, passwordRecovery, cart,
     signIn: async (email, password) => {
+      setLocalDemoActive(false)
+      setLocalDemo(false)
       const { error } = await requireSupabase().auth.signInWithPassword({ email, password })
       if (error) throw error
+    },
+    signInDemo: (username, password) => {
+      localDemoSignIn(username, password)
+      setUser(localDemoUser)
+      setLocalDemo(true)
+      setPasswordRecovery(false)
+      setCart([])
     },
     signUp: async (email, password, name) => {
       const redirectTo = `${publicAppUrl || window.location.origin}/auth/callback`
@@ -77,6 +93,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (error) throw error
     },
     signOut: async () => {
+      if (isLocalDemoActive()) {
+        setLocalDemoActive(false)
+        setLocalDemo(false)
+        setUser(null)
+        setCart([])
+        return
+      }
       const { error } = await requireSupabase().auth.signOut()
       if (error) throw error
       setCart([])
@@ -99,7 +122,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         : [...current, { product, quantity: 1, storeSlug }]
     }),
     changeQuantity: (id, by, storeSlug) => setCart(current => current.map(line => line.product.id === id && line.storeSlug === storeSlug ? { ...line, quantity: line.quantity + by } : line).filter(line => line.quantity > 0)),
-  }), [user, authLoading, passwordRecovery, cart])
+  }), [user, authLoading, localDemo, passwordRecovery, cart])
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>
 }
@@ -110,4 +133,4 @@ export function useApp() {
   return value
 }
 
-export { isSupabaseConfigured }
+export { isSupabaseConfigured, isLocalDemoAvailable }
