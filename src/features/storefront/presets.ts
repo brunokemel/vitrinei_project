@@ -36,10 +36,63 @@ export const storefrontPresets: Record<BusinessCategory, StorefrontPreset> = {
 }
 
 export function buttonTextColor(hex: string) {
+  const luminance = relativeLuminance(hex)
+  if (luminance === null) return '#ffffff'
+  return contrastRatio(luminance, 0) >= contrastRatio(luminance, 1) ? '#000000' : '#ffffff'
+}
+
+/** Keep the chosen hue and adjust its displayed shade only when contrast is low. */
+export function accessibleTextColor(hex: string, theme: StorefrontTheme) {
+  const backgrounds = theme === 'dark' ? ['#191817', '#292621'] : ['#fffdf9', '#f4f0e7']
+  return ensureContrast(hex, backgrounds, theme)
+}
+
+export function accessibleAccentColor(hex: string, theme: StorefrontTheme) {
+  return accessibleTextColor(hex, theme)
+}
+
+function ensureContrast(hex: string, backgrounds: string[], theme: StorefrontTheme, minimum = 4.5) {
+  if (!/^#[\da-f]{6}$/i.test(hex)) return theme === 'dark' ? '#f4f0e7' : '#24221f'
+  const source = hex.toLowerCase()
+  if (backgrounds.every(background => hasContrast(source, background, minimum))) return source
+
+  const candidates = ['#000000', '#ffffff'].map(target => {
+    let low = 0
+    let high = 1
+    for (let step = 0; step < 24; step++) {
+      const amount = (low + high) / 2
+      const color = mixHex(source, target, amount)
+      if (backgrounds.every(background => hasContrast(color, background, minimum))) high = amount
+      else low = amount
+    }
+    return { color: mixHex(source, target, high), amount: high }
+  }).filter(candidate => backgrounds.every(background => hasContrast(candidate.color, background, minimum)))
+
+  return candidates.sort((a, b) => a.amount - b.amount)[0]?.color ?? (theme === 'dark' ? '#f4f0e7' : '#24221f')
+}
+
+function mixHex(hex: string, target: string, amount: number) {
+  const from = [1, 3, 5].map(index => Number.parseInt(hex.slice(index, index + 2), 16))
+  const to = [1, 3, 5].map(index => Number.parseInt(target.slice(index, index + 2), 16))
+  return `#${from.map((channel, index) => Math.round(channel + (to[index] - channel) * amount).toString(16).padStart(2, '0')).join('')}`
+}
+
+function hasContrast(foreground: string, background: string, minimum: number) {
+  const foregroundLuminance = relativeLuminance(foreground)
+  const backgroundLuminance = relativeLuminance(background)
+  return foregroundLuminance !== null && backgroundLuminance !== null && contrastRatio(foregroundLuminance, backgroundLuminance) >= minimum
+}
+
+function contrastRatio(a: number, b: number) {
+  const lighter = Math.max(a, b)
+  const darker = Math.min(a, b)
+  return (lighter + 0.05) / (darker + 0.05)
+}
+
+function relativeLuminance(hex: string) {
   const value = hex.replace('#', '')
-  if (!/^[\da-f]{6}$/i.test(value)) return '#ffffff'
+  if (!/^[\da-f]{6}$/i.test(value)) return null
   const channels = [0, 2, 4].map(index => Number.parseInt(value.slice(index, index + 2), 16) / 255)
     .map(channel => channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4)
-  const luminance = channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722
-  return luminance > 0.179 ? '#171512' : '#ffffff'
+  return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722
 }
