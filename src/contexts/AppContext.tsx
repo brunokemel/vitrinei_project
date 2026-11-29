@@ -11,6 +11,7 @@ type AppContextValue = {
   passwordRecovery: boolean
   cart: CartLine[]
   signIn: (email: string, password: string) => Promise<void>
+  signInCustomer: (email: string) => Promise<void>
   signInDemo: (username: string, password: string) => void
   signUp: (email: string, password: string, name: string) => Promise<{ needsEmailConfirmation: boolean }>
   resendSignup: (email: string) => Promise<void>
@@ -68,6 +69,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setLocalDemoActive(false)
       setLocalDemo(false)
       const { error } = await requireSupabase().auth.signInWithPassword({ email, password })
+      if (error) throw error
+    },
+    signInCustomer: async email => {
+      setLocalDemoActive(false)
+      setLocalDemo(false)
+      const emailRedirectTo = `${publicAppUrl || window.location.origin}/auth/callback?flow=customer`
+      const { error } = await requireSupabase().auth.signInWithOtp({
+        email,
+        options: { emailRedirectTo, shouldCreateUser: true },
+      })
       if (error) throw error
     },
     signInDemo: (username, password) => {
