@@ -27,10 +27,15 @@ export type StoreRecord = {
   name: string
   slug: string
   description?: string | null
-  whatsappNumber: string
+  whatsappNumber?: string | null
+  logoPath?: string | null
   primaryColor?: string | null
   secondaryColor?: string | null
-  subscription?: unknown
+  status?: 'active' | 'suspended'
+  plan?: string
+  subscriptionStatus?: 'trialing' | 'active' | 'pending' | 'past_due' | 'cancelled' | 'expired'
+  trialEndsAt?: string | null
+  currentPeriodEnd?: string | null
 }
 
 export type Product = ProductRecord
@@ -49,5 +54,10 @@ export type CreateProductPayload = Pick<ProductRecord, 'name' | 'slug' | 'priceC
 }
 export type UpdateProductPayload = Partial<Omit<CreateProductPayload, 'promotionalPriceCents'>> & { promotionalPriceCents?: number | null }
 
-// O documento descreve as métricas agregadas, mas ainda não especifica seus nomes de campo.
-export type MetricsResponse = unknown
+export type MetricsRecord = {
+  metricDate: string
+  pageViews: number
+  productViews: number
+  whatsappClicks: number
+}
+export type MetricsResponse = MetricsRecord[]

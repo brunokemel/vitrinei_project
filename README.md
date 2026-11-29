@@ -57,7 +57,7 @@ A lista da demonstração de planos não mostra valores ou limites porque a API 
 
 ## Lacunas do contrato
 
-A documentação não especifica o envelope/corpo de sucesso das respostas de lojas, produtos, categorias e métricas; o frontend assume objetos/listas diretos, e a métrica é tratada como estrutura desconhecida. Confirme esses formatos com a API antes da integração de produção. Também não há upload/URL assinada, endpoint para consultar assinatura isoladamente, checkout, API de pedidos nem CORS de produção configurado.
+O cliente central desembrulha respostas `{ ok, data, request_id }` e normaliza os campos do PostgreSQL de snake_case para camelCase. Os contadores de métricas são convertidos para number no frontend. Permanecem as lacunas de upload/URL assinada, endpoint para consultar assinatura isoladamente, checkout, API de pedidos e CORS de produção; confirme essas capacidades antes de construir fluxos dependentes delas.
 
 Antes de publicar, configure CORS na API para a origem exata que será usada pelo frontend (por exemplo `https://www.seudominio.com`; cada domínio de produção/preview precisa ser avaliado conforme a configuração do servidor). A origem local padrão é `http://localhost:5173`. O catálogo segue desabilitado até validação operacional da API; este frontend não ativa `CATALOG_ENABLED` e não faz deploy.
 
