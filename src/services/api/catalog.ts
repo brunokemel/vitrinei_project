@@ -75,6 +75,7 @@ export const catalogApi = {
   },
   getProduct: (id: string) => isLocalDemoActive() ? Promise.resolve(getLocalDemoProduct(id)) : readRecord<ProductRecord>(api<Envelope<ApiRecord>>(`/products/${encodeURIComponent(id)}`, {}, true), 'product'),
   createProductImageUpload: (id: string) => readData(api<Envelope<{ path: string; token: string }>>(`/products/${encodeURIComponent(id)}/image-upload`, { method: 'POST' }, true)),
+  uploadProductImage: (id: string, file: File) => readData(api<Envelope<{ path: string }>>(`/products/${encodeURIComponent(id)}/image`, { method: 'POST', headers: { 'Content-Type': 'image/webp' }, body: file }, true)),
   createProduct: (body: CreateProductPayload) => isLocalDemoActive() ? Promise.resolve(createLocalDemoProduct(body)) : readRecord<ProductRecord>(api<Envelope<ApiRecord>>('/products', { method: 'POST', body: JSON.stringify(body) }, true), 'product'),
   updateProduct: (id: string, body: UpdateProductPayload) => isLocalDemoActive() ? Promise.resolve(updateLocalDemoProduct(id, body)) : readRecord<ProductRecord>(api<Envelope<ApiRecord>>(`/products/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(body) }, true), 'product'),
   deactivateProduct: async (id: string) => { if (isLocalDemoActive()) { deactivateLocalDemoProduct(id); return } await readData(api<Envelope<{ deleted: boolean }>>(`/products/${encodeURIComponent(id)}`, { method: 'DELETE' }, true)) },
@@ -91,6 +92,7 @@ export const catalogApi = {
   },
 
   createStoreCoverImageUpload: () => readData(api<Envelope<{ path: string; token: string }>>('/stores/me/cover-image-upload', { method: 'POST' }, true)),
+  uploadStoreCoverImage: (file: File) => readData(api<Envelope<{ path: string }>>('/stores/me/cover-image', { method: 'POST', headers: { 'Content-Type': 'image/webp' }, body: file }, true)),
 
   getDiscovery: async (query?: string, delivery: 'all' | 'yes' | 'no' = 'all') => {
     const normalized = query?.trim() || ''

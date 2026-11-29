@@ -1,6 +1,5 @@
 import { catalogApi } from '../../services/api/catalog'
 import { isLocalDemoActive, getLocalDemoImageUrl, registerLocalDemoImage } from '../../services/demo/localDemo'
-import { requireSupabase } from '../../services/auth/supabase'
 
 const bucket = (import.meta.env.VITE_CATALOG_STORAGE_BUCKET as string | undefined)?.trim() || 'catalog-product-images'
 const maxInputBytes = 12 * 1024 * 1024
@@ -50,12 +49,7 @@ export async function uploadProductImage(productId: string, file: File): Promise
     return path
   }
 
-  const { path, token } = await catalogApi.createProductImageUpload(productId)
-  const { error } = await requireSupabase().storage.from(bucket).uploadToSignedUrl(path, token, file, {
-    contentType: 'image/webp',
-    cacheControl: '31536000',
-  })
-  if (error) throw error
+  const { path } = await catalogApi.uploadProductImage(productId, file)
   return path
 }
 
@@ -66,12 +60,7 @@ export async function uploadStoreCoverImage(file: File): Promise<string> {
     registerLocalDemoImage(path, URL.createObjectURL(file))
     return path
   }
-  const { path, token } = await catalogApi.createStoreCoverImageUpload()
-  const { error } = await requireSupabase().storage.from(bucket).uploadToSignedUrl(path, token, file, {
-    contentType: 'image/webp',
-    cacheControl: '31536000',
-  })
-  if (error) throw error
+  const { path } = await catalogApi.uploadStoreCoverImage(file)
   return path
 }
 
