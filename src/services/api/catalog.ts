@@ -67,6 +67,7 @@ export const catalogApi = {
     return readItems<ProductRecord>(api<Envelope<{ items: unknown[] }>>(`/products?${query}`, {}, true))
   },
   getProduct: (id: string) => isLocalDemoActive() ? Promise.resolve(getLocalDemoProduct(id)) : readRecord<ProductRecord>(api<Envelope<ApiRecord>>(`/products/${encodeURIComponent(id)}`, {}, true), 'product'),
+  createProductImageUpload: (id: string) => readData(api<Envelope<{ path: string; token: string }>>(`/products/${encodeURIComponent(id)}/image-upload`, { method: 'POST' }, true)),
   createProduct: (body: CreateProductPayload) => isLocalDemoActive() ? Promise.resolve(createLocalDemoProduct(body)) : readRecord<ProductRecord>(api<Envelope<ApiRecord>>('/products', { method: 'POST', body: JSON.stringify(body) }, true), 'product'),
   updateProduct: (id: string, body: UpdateProductPayload) => isLocalDemoActive() ? Promise.resolve(updateLocalDemoProduct(id, body)) : readRecord<ProductRecord>(api<Envelope<ApiRecord>>(`/products/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(body) }, true), 'product'),
   deactivateProduct: async (id: string) => { if (isLocalDemoActive()) { deactivateLocalDemoProduct(id); return } await readData(api<Envelope<{ deleted: boolean }>>(`/products/${encodeURIComponent(id)}`, { method: 'DELETE' }, true)) },

@@ -16,6 +16,9 @@ export const localDemoUser: SessionUser = {
   email: 'devkemel@localhost',
   name: 'Dev Kemel',
 }
+const demoImageUrls = new Map<string, string>()
+export const registerLocalDemoImage = (path: string, url: string) => demoImageUrls.set(path, url)
+export const getLocalDemoImageUrl = (path: string) => demoImageUrls.get(path) ?? null
 
 export const localDemoStore: StoreRecord = {
   id: 'local-demo-store',

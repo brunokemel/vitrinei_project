@@ -43,6 +43,7 @@ Privados:
 - `GET /stores/me`, `POST /stores`, `PATCH /stores/me`, `GET /stores/check-slug?slug=...`
 - `GET /categories`, `POST /categories`, `PATCH /categories/:id`, `DELETE /categories/:id`
 - `GET /products`, `POST /products`, `GET /products/:id`, `PATCH /products/:id`, `DELETE /products/:id`
+- `POST /products/:id/image-upload` cria credenciais temporárias para upload de produto autorizado
 - `GET /metrics`
 
 Públicos:
@@ -53,11 +54,11 @@ Públicos:
 - `GET /public/stores/:slug/products/:productSlug`
 - `POST /public/stores/:slug/events` (`page_view`, `product_view`, `whatsapp_click`)
 
-A lista da demonstração de planos não mostra valores ou limites porque a API não oferece consulta comercial/cobrança. Não há interface de checkout, pedidos, renovação ou upload de imagens. `imagePath` é enviado como `null` na criação do produto. O carrinho permanece local e o evento de WhatsApp contém somente o tipo do evento, sem dados do comprador.
+A lista da demonstração de planos não mostra valores ou limites porque a API não oferece consulta comercial/cobrança. Não há interface de checkout, pedidos ou renovação. As imagens são reduzidas no navegador para WebP, até 800×800 e 150 KB, enviadas ao bucket público `catalog-product-images` por token assinado pela API; somente o caminho fica em `image_path`. O carrinho permanece local e o evento de WhatsApp contém somente o tipo do evento, sem dados do comprador.
 
 ## Lacunas do contrato
 
-O cliente central desembrulha respostas `{ ok, data, request_id }` e normaliza os campos do PostgreSQL de snake_case para camelCase. Os contadores de métricas são convertidos para number no frontend. Permanecem as lacunas de upload/URL assinada, endpoint para consultar assinatura isoladamente, checkout, API de pedidos e CORS de produção; confirme essas capacidades antes de construir fluxos dependentes delas.
+O cliente central desembrulha respostas `{ ok, data, request_id }` e normaliza os campos do PostgreSQL de snake_case para camelCase. Os contadores de métricas são convertidos para number no frontend. Permanecem as lacunas de endpoint para consultar assinatura isoladamente, checkout e API de pedidos. O botão do carrinho abre um link `wa.me` com o texto do pedido; o cliente confirma o envio no WhatsApp.
 
 Antes de publicar, configure CORS na API para a origem exata que será usada pelo frontend (por exemplo `https://www.seudominio.com`; cada domínio de produção/preview precisa ser avaliado conforme a configuração do servidor). A origem local padrão é `http://localhost:5173`. O catálogo segue desabilitado até validação operacional da API; este frontend não ativa `CATALOG_ENABLED` e não faz deploy.
 
@@ -68,5 +69,5 @@ npm run build
 npm test
 ```
 
-O build de produção é minificado pelo Vite/esbuild, gera nomes com hash e desativa source maps. Os testes cobrem o mapeamento de endpoints privados e públicos, eventos agregados e a montagem do link de WhatsApp.
+O build de produção é minificado pelo Vite/esbuild, gera nomes com hash e desativa source maps. Os testes cobrem o mapeamento de endpoints privados e públicos, eventos agregados, otimização para WebP e a montagem do link de WhatsApp.
 

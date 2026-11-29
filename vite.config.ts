@@ -14,6 +14,8 @@ export default defineConfig(({ command }) => ({
         export const isLocalDemoActive = () => false
         export const setLocalDemoActive = () => undefined
         export const localDemoUser = { id: '', email: '', name: '' }
+        export const registerLocalDemoImage = () => undefined
+        export const getLocalDemoImageUrl = () => null
         export const localDemoStore = { id: '', name: '', slug: '' }
         export const localDemoCategories = []
         export const localDemoProducts = []
