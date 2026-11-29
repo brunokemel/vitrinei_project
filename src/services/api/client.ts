@@ -41,7 +41,9 @@ export function apiMessage(error: unknown): string {
   if (error instanceof ApiError) {
     if (error.status === 401) return 'Sua sessão expirou. Entre novamente para continuar.'
     if (error.status === 404 || error.code === 'CATALOG_NOT_FOUND') return 'Esta loja ou produto não está disponível.'
-    if (error.code === 'CATALOG_DISABLED' || error.status === 503) return 'O catálogo ainda está sendo habilitado. Tente novamente mais tarde.'
+    if (error.code === 'CATALOG_DISABLED') return 'O catálogo ainda está sendo habilitado. Tente novamente mais tarde.'
+    if (error.code === 'IMAGE_UPLOAD_UNAVAILABLE') return 'O envio de imagens ainda não está configurado. Tente novamente mais tarde.'
+    if (error.status === 503) return 'O serviço do catálogo está temporariamente indisponível. Tente novamente mais tarde.'
     if (error.code === 'PRODUCT_LIMIT_REACHED') return 'Você atingiu o limite de produtos ativos da sua loja.'
     if (error.code === 'CATEGORY_LIMIT_REACHED') return 'Você atingiu o limite de categorias da sua loja.'
     if (error.status === 409 || error.code === 'CONFLICT') return 'Esse endereço ou item acabou de ser reservado. Atualize os dados e tente novamente.'
