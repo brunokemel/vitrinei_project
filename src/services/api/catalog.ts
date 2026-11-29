@@ -15,6 +15,7 @@ import type {
   UpdateStorePayload,
 } from '../../types'
 import { createLocalDemoCategory, createLocalDemoProduct, createLocalDemoStore, deactivateLocalDemoCategory, deactivateLocalDemoProduct, getLocalDemoProduct, getLocalDemoPublicProduct, getLocalDemoStore, isLocalDemoActive, isLocalDemoSlugAvailable, localDemoCategories, localDemoMetrics, localDemoProducts, localDemoStore, updateLocalDemoCategory, updateLocalDemoProduct, updateLocalDemoStore } from '../demo/localDemo'
+import { stateName } from '../../features/storefront/regions'
 
 type ListParams = { limit?: number; offset?: number }
 type Envelope<T> = { ok: true; data: T; request_id: string }
@@ -91,23 +92,28 @@ export const catalogApi = {
 
   createStoreCoverImageUpload: () => readData(api<Envelope<{ path: string; token: string }>>('/stores/me/cover-image-upload', { method: 'POST' }, true)),
 
-  getDiscovery: async (query?: string) => {
+  getDiscovery: async (query?: string, delivery: 'all' | 'yes' | 'no' = 'all') => {
     const normalized = query?.trim() || ''
     if (isLocalDemoActive()) {
       let store: StoreRecord | null = null
       try { store = getLocalDemoStore() } catch { /* local demo store has not been created yet */ }
-      const matches = (value: string) => !normalized || value.toLocaleLowerCase().includes(normalized.toLocaleLowerCase())
-      const stores = store && matches(`${store.name} ${store.description ?? ''}`) ? [{ ...store, ratingAverage: 0, ratingCount: 0, recommendationScore: 4 }] : []
-      const products = store && normalized ? localDemoProducts.filter(item => item.isActive && matches(`${item.name} ${item.description ?? ''} ${item.category?.name ?? ''} ${store!.name}`)).map(item => ({
+      const search = normalized.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR')
+      const matches = (value: string) => !search || value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR').includes(search)
+      const matchesDelivery = (offersDelivery: boolean | null | undefined) => delivery === 'all' || offersDelivery === (delivery === 'yes')
+      const storeSearch = store ? `${store.name} ${store.description ?? ''} ${store.city ?? ''} ${stateName(store.stateCode)}` : ''
+      const stores = store && matchesDelivery(store.offersDelivery) && matches(storeSearch) ? [{ ...store, ratingAverage: 0, ratingCount: 0, recommendationScore: 4 }] : []
+      const products = store && normalized && matchesDelivery(store.offersDelivery) && matches(storeSearch) ? localDemoProducts.filter(item => item.isActive && matches(`${item.name} ${item.description ?? ''} ${item.category?.name ?? ''} ${store!.name}`)).map(item => ({
         id: item.id, name: item.name, slug: item.slug, description: item.description ?? null, priceCents: item.priceCents,
         promotionalPriceCents: item.promotionalPriceCents ?? null, imagePath: item.imagePath, categoryName: item.category?.name ?? null,
-        categorySlug: item.category?.slug ?? null, storeName: store!.name, storeSlug: store!.slug, ratingAverage: 0, ratingCount: 0,
+        categorySlug: item.category?.slug ?? null, storeName: store!.name, storeSlug: store!.slug, city: store!.city ?? null,
+        stateCode: store!.stateCode ?? null, offersDelivery: store!.offersDelivery ?? null, ratingAverage: 0, ratingCount: 0,
       })) : []
-      const categories = store && normalized ? localDemoCategories.filter(item => item.isActive && matches(`${item.name} ${store!.name}`)).map(item => ({ id: item.id, name: item.name, slug: item.slug, storeName: store!.name, storeSlug: store!.slug })) : []
-      return { query: normalized || null, stores, products, categories } satisfies DiscoveryResponse
+      const categories = store && normalized && matchesDelivery(store.offersDelivery) && matches(storeSearch) ? localDemoCategories.filter(item => item.isActive && matches(`${item.name} ${store!.name} ${store!.city ?? ''} ${stateName(store!.stateCode)}`)).map(item => ({ id: item.id, name: item.name, slug: item.slug, storeName: store!.name, storeSlug: store!.slug, city: store!.city ?? null, stateCode: store!.stateCode ?? null, offersDelivery: store!.offersDelivery ?? null })) : []
+      return { query: normalized || null, delivery, stores, products, categories } satisfies DiscoveryResponse
     }
     const params = new URLSearchParams()
     if (normalized) params.set('q', normalized)
+    if (delivery !== 'all') params.set('delivery', delivery)
     const search = params.toString()
     return camelCaseKeys(await readData(api<Envelope<unknown>>(`/public/discovery${search ? `?${search}` : ''}`))) as DiscoveryResponse
   },

@@ -42,7 +42,7 @@ export function getLocalDemoStore(): StoreRecord {
   return { ...currentStore }
 }
 
-export function createLocalDemoStore(input: Pick<StoreRecord, 'name' | 'slug' | 'whatsappNumber'> & { description?: string }): StoreRecord {
+export function createLocalDemoStore(input: Pick<StoreRecord, 'name' | 'slug' | 'whatsappNumber'> & Partial<Pick<StoreRecord, 'city' | 'stateCode' | 'offersDelivery'>> & { description?: string }): StoreRecord {
   currentStore = { ...localDemoStore, ...input }
   storeExists = true
   Object.assign(localDemoStore, currentStore)
