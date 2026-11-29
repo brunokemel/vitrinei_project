@@ -2,10 +2,10 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { signUpMock } = vi.hoisted(() => ({ signUpMock: vi.fn() }))
+const { signUpMock, confirmSignupMock } = vi.hoisted(() => ({ signUpMock: vi.fn(), confirmSignupMock: vi.fn() }))
 vi.mock('../../contexts/AppContext', () => ({
   useApp: () => ({
-    signIn: vi.fn(), signUp: signUpMock, resendSignup: vi.fn(), signOut: vi.fn(),
+    signIn: vi.fn(), signUp: signUpMock, resendSignup: vi.fn(), confirmSignup: confirmSignupMock, signOut: vi.fn(),
     recoverPassword: vi.fn(), updatePassword: vi.fn(), passwordRecovery: false, user: null,
   }),
 }))
@@ -13,7 +13,7 @@ vi.mock('../../contexts/AppContext', () => ({
 import { AuthPage } from './AuthPages'
 
 describe('signup form', () => {
-  beforeEach(() => signUpMock.mockReset())
+  beforeEach(() => { signUpMock.mockReset(); confirmSignupMock.mockReset() })
 
   it('shows the required name field and submits signup after validation', async () => {
     signUpMock.mockResolvedValue({ needsEmailConfirmation: true })
@@ -34,6 +34,17 @@ describe('signup form', () => {
 
     await waitFor(() => expect(signUpMock).toHaveBeenCalledWith('maria@example.com', 'senha-segura-123', 'Maria da Silva'))
     expect(await screen.findByText('Confirme seu e-mail para continuar.')).toBeInTheDocument()
+  })
+
+  it('submits the email confirmation code to Supabase', async () => {
+    confirmSignupMock.mockRejectedValue(new Error('Código inválido'))
+    render(<MemoryRouter initialEntries={[{ pathname: '/confirmacao-pendente', state: { email: 'maria@example.com' } }]}><AuthPage mode="pending" /></MemoryRouter>)
+
+    fireEvent.change(screen.getByPlaceholderText('Digite o código do e-mail'), { target: { value: '29750288' } })
+    fireEvent.click(screen.getByRole('button', { name: /confirmar e-mail/i }))
+
+    await waitFor(() => expect(confirmSignupMock).toHaveBeenCalledWith('maria@example.com', '29750288'))
+    expect(await screen.findByText('Código inválido')).toBeInTheDocument()
   })
 })
 

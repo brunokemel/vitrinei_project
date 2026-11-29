@@ -11,6 +11,7 @@ type AppContextValue = {
   signIn: (email: string, password: string) => Promise<void>
   signUp: (email: string, password: string, name: string) => Promise<{ needsEmailConfirmation: boolean }>
   resendSignup: (email: string) => Promise<void>
+  confirmSignup: (email: string, token: string) => Promise<void>
   signOut: () => Promise<void>
   recoverPassword: (email: string) => Promise<void>
   updatePassword: (password: string) => Promise<void>
@@ -69,6 +70,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     resendSignup: async email => {
       const emailRedirectTo = `${publicAppUrl || window.location.origin}/auth/callback`
       const { error } = await requireSupabase().auth.resend({ type: 'signup', email, options: { emailRedirectTo } })
+      if (error) throw error
+    },
+    confirmSignup: async (email, token) => {
+      const { error } = await requireSupabase().auth.verifyOtp({ email, token, type: 'signup' })
       if (error) throw error
     },
     signOut: async () => {
