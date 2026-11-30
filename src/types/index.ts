@@ -20,7 +20,14 @@ export type ProductRecord = {
   isFeatured: boolean
   isActive: boolean
   displayOrder: number
+  variants?: ProductVariant[]
+  customFields?: ProductCustomField[]
 }
+
+export type ProductVariantOption = { id: string; label: string; additionalPriceCents?: number; images?: string[] }
+export type ProductVariant = { id: string; name: string; required: boolean; options: ProductVariantOption[] }
+export type ProductCustomField = { id: string; label: string; type: 'text' | 'number' | 'select' | 'boolean'; required: boolean; options?: string[] }
+export type ProductSelection = { variants: Record<string, string>; customFields: Record<string, string | number | boolean> }
 
 export type StoreRecord = {
   id: string
@@ -59,7 +66,7 @@ export type StorefrontCorners = 'rounded' | 'straight'
 
 export type Product = ProductRecord
 export type SessionUser = { id: string; email: string; name: string }
-export type CartLine = { product: Product; quantity: number; storeSlug: string }
+export type CartLine = { product: Product; quantity: number; storeSlug: string; selection?: ProductSelection }
 
 export type CreateStorePayload = Pick<StoreRecord, 'name' | 'slug' | 'whatsappNumber'> & Partial<Pick<StoreRecord, 'city' | 'stateCode' | 'offersDelivery' | 'primaryColor' | 'secondaryColor' | 'businessCategory' | 'storefrontTemplate' | 'storefrontTheme' | 'storefrontFont' | 'storefrontCorners'>> & {
   description?: string
@@ -71,6 +78,8 @@ export type CreateProductPayload = Pick<ProductRecord, 'name' | 'slug' | 'priceC
   description?: string
   promotionalPriceCents?: number
   categoryName?: string | null
+  variants?: ProductVariant[]
+  customFields?: ProductCustomField[]
 }
 export type UpdateProductPayload = Partial<Omit<CreateProductPayload, 'promotionalPriceCents'>> & { promotionalPriceCents?: number | null }
 

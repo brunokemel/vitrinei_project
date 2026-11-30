@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { AuthChangeEvent, Session } from '@supabase/supabase-js'
-import type { CartLine, ProductRecord, SessionUser } from '../types'
+import type { CartLine, ProductRecord, ProductSelection, SessionUser } from '../types'
 import { isSupabaseConfigured, publicAppUrl, requireSupabase, supabase } from '../services/auth/supabase'
 import { isLocalDemoActive, isLocalDemoAvailable, localDemoSignIn, localDemoUser, setLocalDemoActive } from '../services/demo/localDemo'
 
@@ -19,8 +19,8 @@ type AppContextValue = {
   signOut: () => Promise<void>
   recoverPassword: (email: string) => Promise<void>
   updatePassword: (password: string) => Promise<void>
-  addToCart: (product: ProductRecord, storeSlug: string) => void
-  changeQuantity: (id: string, by: number, storeSlug: string) => void
+  addToCart: (product: ProductRecord, storeSlug: string, selection?: ProductSelection) => void
+  changeQuantity: (id: string, by: number, storeSlug: string, selection?: ProductSelection) => void
 }
 
 const AppContext = createContext<AppContextValue | null>(null)
@@ -126,13 +126,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (error) throw error
       setPasswordRecovery(false)
     },
-    addToCart: (product, storeSlug) => setCart(current => {
-      const existing = current.find(line => line.product.id === product.id && line.storeSlug === storeSlug)
+    addToCart: (product, storeSlug, selection) => setCart(current => {
+      const selectionKey = JSON.stringify(selection ?? { variants: {}, customFields: {} })
+      const existing = current.find(line => line.product.id === product.id && line.storeSlug === storeSlug && JSON.stringify(line.selection ?? { variants: {}, customFields: {} }) === selectionKey)
       return existing
-        ? current.map(line => line.product.id === product.id && line.storeSlug === storeSlug ? { ...line, quantity: line.quantity + 1 } : line)
-        : [...current, { product, quantity: 1, storeSlug }]
+        ? current.map(line => line.product.id === product.id && line.storeSlug === storeSlug && JSON.stringify(line.selection ?? { variants: {}, customFields: {} }) === selectionKey ? { ...line, quantity: line.quantity + 1 } : line)
+        : [...current, { product, quantity: 1, storeSlug, selection }]
     }),
-    changeQuantity: (id, by, storeSlug) => setCart(current => current.map(line => line.product.id === id && line.storeSlug === storeSlug ? { ...line, quantity: line.quantity + by } : line).filter(line => line.quantity > 0)),
+    changeQuantity: (id, by, storeSlug, selection) => setCart(current => current.map(line => line.product.id === id && line.storeSlug === storeSlug && JSON.stringify(line.selection ?? {}) === JSON.stringify(selection ?? {}) ? { ...line, quantity: line.quantity + by } : line).filter(line => line.quantity > 0)),
   }), [user, authLoading, localDemo, passwordRecovery, cart])
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>
