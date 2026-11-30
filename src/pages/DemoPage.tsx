@@ -23,7 +23,7 @@ const shellStyle = { maxWidth:1180,margin:'0 auto',padding:'48px 24px' } as cons
 const buttonStyle = { border:'1px solid #e3ded5',background:'transparent',borderRadius:999,padding:'9px 14px',fontSize:12,cursor:'pointer' } as const
 
 export function DemoPage(){
-  const {cart,addToCart,changeQuantity}=useApp()
+  const {cart,addToCart,changeQuantity,clearStoreCart}=useApp()
   const [category,setCategory]=useState('Tudo')
   const [cartOpen,setCartOpen]=useState(false)
   const [showPreview,setShowPreview]=useState(false)
@@ -40,6 +40,10 @@ export function DemoPage(){
   const message=buildWhatsAppMessage(demoStore,demoCart)
   const previousCount=useRef(itemCount)
   const addedTimeout=useRef<number|undefined>(undefined)
+  useEffect(()=>{
+    clearStoreCart(demoSlug)
+    return()=>clearStoreCart(demoSlug)
+  },[clearStoreCart])
   useEffect(()=>{
     const previous=previousCount.current
     if(previous===itemCount)return

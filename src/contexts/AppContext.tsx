@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { AuthChangeEvent, Session } from '@supabase/supabase-js'
 import type { CartLine, ProductRecord, ProductSelection, SessionUser } from '../types'
 import { isSupabaseConfigured, publicAppUrl, requireSupabase, supabase } from '../services/auth/supabase'
@@ -21,11 +21,12 @@ type AppContextValue = {
   updatePassword: (password: string) => Promise<void>
   addToCart: (product: ProductRecord, storeSlug: string, selection?: ProductSelection) => void
   changeQuantity: (id: string, by: number, storeSlug: string, selection?: ProductSelection) => void
+  clearStoreCart: (storeSlug: string) => void
 }
 
 const AppContext = createContext<AppContextValue | null>(null)
 function readCart(): CartLine[] {
-  try { const raw = localStorage.getItem('vitrineii-cart'); return raw ? JSON.parse(raw) as CartLine[] : [] } catch { return [] }
+  try { const raw = localStorage.getItem('vitrineii-cart'); return raw ? (JSON.parse(raw) as CartLine[]).filter(line => line.storeSlug !== 'demonstracao-casa-amora') : [] } catch { return [] }
 }
 function mapUser(session: Session | null): SessionUser | null {
   const user = session?.user
@@ -39,6 +40,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [authLoading, setAuthLoading] = useState(true)
   const [passwordRecovery, setPasswordRecovery] = useState(false)
   const [cart, setCart] = useState<CartLine[]>(readCart)
+  const clearStoreCart = useCallback((storeSlug: string) => setCart(current => current.filter(line => line.storeSlug !== storeSlug)), [])
 
   useEffect(() => {
     if (isLocalDemoActive()) { setAuthLoading(false); return }
@@ -61,7 +63,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return () => { active = false; subscription.unsubscribe() }
   }, [])
 
-  useEffect(() => { localStorage.setItem('vitrineii-cart', JSON.stringify(cart)) }, [cart])
+  useEffect(() => { localStorage.setItem('vitrineii-cart', JSON.stringify(cart.filter(line => line.storeSlug !== 'demonstracao-casa-amora'))) }, [cart])
 
   const value = useMemo<AppContextValue>(() => ({
     user, authLoading, localDemo, passwordRecovery, cart,
@@ -134,7 +136,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         : [...current, { product, quantity: 1, storeSlug, selection }]
     }),
     changeQuantity: (id, by, storeSlug, selection) => setCart(current => current.map(line => line.product.id === id && line.storeSlug === storeSlug && JSON.stringify(line.selection ?? {}) === JSON.stringify(selection ?? {}) ? { ...line, quantity: line.quantity + by } : line).filter(line => line.quantity > 0)),
-  }), [user, authLoading, localDemo, passwordRecovery, cart])
+    clearStoreCart,
+  }), [user, authLoading, localDemo, passwordRecovery, cart, clearStoreCart])
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>
 }
