@@ -14,7 +14,7 @@ import type {
   UpdateProductPayload,
   UpdateStorePayload,
 } from '../../types'
-import { createLocalDemoCategory, createLocalDemoProduct, createLocalDemoStore, deactivateLocalDemoCategory, deactivateLocalDemoProduct, getLocalDemoProduct, getLocalDemoPublicProduct, getLocalDemoStore, isLocalDemoActive, isLocalDemoSlugAvailable, localDemoCategories, localDemoMetrics, localDemoProducts, localDemoStore, updateLocalDemoCategory, updateLocalDemoProduct, updateLocalDemoStore } from '../demo/localDemo'
+import { createLocalDemoCategory, createLocalDemoProduct, createLocalDemoStore, deactivateLocalDemoCategory, deactivateLocalDemoProduct, getLocalDemoProduct, getLocalDemoPublicProduct, getLocalDemoStore, isLocalDemoActive, isLocalDemoSlugAvailable, localDemoCategories, localDemoMetrics, localDemoProducts, updateLocalDemoCategory, updateLocalDemoProduct, updateLocalDemoStore } from '../demo/localDemo'
 import { stateName } from '../../features/storefront/regions'
 
 type ListParams = { limit?: number; offset?: number }
@@ -22,6 +22,13 @@ type Envelope<T> = { ok: true; data: T; request_id: string }
 type ApiRecord = Record<string, unknown>
 const listQuery = ({ limit = 50, offset = 0 }: ListParams = {}) => `?limit=${Math.min(100, Math.max(1, limit))}&offset=${Math.max(0, offset)}`
 const demoList = <T,>(items: T[], params?: ListParams) => items.slice(params?.offset ?? 0, (params?.offset ?? 0) + (params?.limit ?? 50))
+
+// Em modo demo, até um slug inexistente responde localmente. Isso impede que
+// uma URL antiga tente consultar a API comercial ou exija credenciais reais.
+const localPublic = <T,>(slug: string, read: () => T): Promise<T> => Promise.resolve().then(() => {
+  if (slug !== getLocalDemoStore().slug) throw Object.assign(new Error('CATALOG_NOT_FOUND'), { status: 404, code: 'CATALOG_NOT_FOUND' })
+  return read()
+})
 
 function camelCaseKeys(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(camelCaseKeys)
@@ -120,26 +127,29 @@ export const catalogApi = {
     return camelCaseKeys(await readData(api<Envelope<unknown>>(`/public/discovery${search ? `?${search}` : ''}`))) as DiscoveryResponse
   },
   getPublicStoreReviews: async (slug: string, params?: ListParams) => {
-    if (isLocalDemoActive() && slug === localDemoStore.slug) return { summary: { averageRating: 0, reviewCount: 0 }, items: [], limit: params?.limit ?? 10, offset: params?.offset ?? 0 }
+    if (isLocalDemoActive()) return localPublic(slug, () => ({ summary: { averageRating: 0, reviewCount: 0 }, items: [], limit: params?.limit ?? 10, offset: params?.offset ?? 0 }))
     const data = await readData(api<Envelope<unknown>>(`/public/stores/${encodeURIComponent(slug)}/reviews${listQuery({ limit: 10, ...params })}`))
     return camelCaseKeys(data) as StoreReviewsResponse
   },
   getMyStoreReview: async (slug: string) => {
+    // O usuário da demo é o dono da loja e ainda não possui avaliação própria.
+    if (isLocalDemoActive()) return localPublic(slug, () => null)
     const data = await readData(api<Envelope<{ review: ApiRecord | null }>>(`/stores/${encodeURIComponent(slug)}/reviews/me`, {}, true))
     return data.review ? camelCaseKeys(data.review) as StoreReviewRecord : null
   },
   saveStoreReview: (slug: string, body: { rating: number; comment: string }) =>
-    readRecord<StoreReviewRecord>(api<Envelope<ApiRecord>>(`/stores/${encodeURIComponent(slug)}/reviews`, { method: 'POST', body: JSON.stringify(body) }, true), 'review'),
+    isLocalDemoActive() ? localPublic(slug, () => { throw Object.assign(new Error('O responsável não pode avaliar a própria loja.'), { status: 403, code: 'STORE_OWNER_CANNOT_REVIEW' }) }) :
+      readRecord<StoreReviewRecord>(api<Envelope<ApiRecord>>(`/stores/${encodeURIComponent(slug)}/reviews`, { method: 'POST', body: JSON.stringify(body) }, true), 'review'),
 
-  getPublicStore: (slug: string) => isLocalDemoActive() && slug === localDemoStore.slug ? Promise.resolve(getLocalDemoStore()) : readRecord<StoreRecord>(api<Envelope<ApiRecord>>(`/public/stores/${encodeURIComponent(slug)}`), 'store'),
-  getPublicCategories: (slug: string, params?: ListParams) => isLocalDemoActive() && slug === localDemoStore.slug ? Promise.resolve(demoList(localDemoCategories.filter(category => category.isActive), params)) : readItems<CategoryRecord>(api<Envelope<{ items: unknown[] }>>(`/public/stores/${encodeURIComponent(slug)}/categories${listQuery(params)}`)),
+  getPublicStore: (slug: string) => isLocalDemoActive() ? localPublic(slug, getLocalDemoStore) : readRecord<StoreRecord>(api<Envelope<ApiRecord>>(`/public/stores/${encodeURIComponent(slug)}`), 'store'),
+  getPublicCategories: (slug: string, params?: ListParams) => isLocalDemoActive() ? localPublic(slug, () => demoList(localDemoCategories.filter(category => category.isActive), params)) : readItems<CategoryRecord>(api<Envelope<{ items: unknown[] }>>(`/public/stores/${encodeURIComponent(slug)}/categories${listQuery(params)}`)),
   getPublicProducts: (slug: string, params?: ListParams & { category?: string }) => {
-    if (isLocalDemoActive() && slug === localDemoStore.slug) return Promise.resolve(demoList(localDemoProducts.filter(product => product.isActive && (!params?.category || product.category?.slug === params.category)), params))
+    if (isLocalDemoActive()) return localPublic(slug, () => demoList(localDemoProducts.filter(product => product.isActive && (!params?.category || product.category?.slug === params.category)), params))
     const query = new URLSearchParams(listQuery(params).slice(1))
     if (params?.category) query.set('category', params.category)
     return readItems<ProductRecord>(api<Envelope<{ items: unknown[] }>>(`/public/stores/${encodeURIComponent(slug)}/products?${query}`))
   },
-  getPublicProduct: (slug: string, productSlug: string) => isLocalDemoActive() && slug === localDemoStore.slug ? Promise.resolve(getLocalDemoPublicProduct(productSlug)) : readRecord<ProductRecord>(api<Envelope<ApiRecord>>(`/public/stores/${encodeURIComponent(slug)}/products/${encodeURIComponent(productSlug)}`), 'product'),
+  getPublicProduct: (slug: string, productSlug: string) => isLocalDemoActive() ? localPublic(slug, () => getLocalDemoPublicProduct(productSlug)) : readRecord<ProductRecord>(api<Envelope<ApiRecord>>(`/public/stores/${encodeURIComponent(slug)}/products/${encodeURIComponent(productSlug)}`), 'product'),
   postPublicEvent: (slug: string, body: { type: 'page_view' | 'product_view'; productId?: string } | { type: 'whatsapp_click' }) =>
-    isLocalDemoActive() && slug === localDemoStore.slug ? Promise.resolve({ recorded: false }) : readData(api<Envelope<{ recorded: boolean }>>(`/public/stores/${encodeURIComponent(slug)}/events`, { method: 'POST', body: JSON.stringify(body) })),
+    isLocalDemoActive() ? localPublic(slug, () => ({ recorded: false })) : readData(api<Envelope<{ recorded: boolean }>>(`/public/stores/${encodeURIComponent(slug)}/events`, { method: 'POST', body: JSON.stringify(body) })),
 }

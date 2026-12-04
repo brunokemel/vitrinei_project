@@ -34,17 +34,16 @@ export const localDemoStore: StoreRecord = {
   trialEndsAt: '2027-12-31T23:59:59.000Z',
   currentPeriodEnd: '2027-12-31T23:59:59.000Z',
 }
-let storeExists = false
+// A demo já nasce com uma loja pronta, assim como categorias e produtos. Não
+// exige onboarding/API; recarregar apenas restaura os dados iniciais da demo.
 let currentStore = { ...localDemoStore }
 
 export function getLocalDemoStore(): StoreRecord {
-  if (!storeExists) throw Object.assign(new Error('CATALOG_NOT_FOUND'), { status: 404, code: 'CATALOG_NOT_FOUND' })
   return { ...currentStore }
 }
 
 export function createLocalDemoStore(input: Pick<StoreRecord, 'name' | 'slug' | 'whatsappNumber'> & Partial<Pick<StoreRecord, 'city' | 'stateCode' | 'offersDelivery'>> & { description?: string }): StoreRecord {
   currentStore = { ...localDemoStore, ...input }
-  storeExists = true
   Object.assign(localDemoStore, currentStore)
   return { ...currentStore }
 }
@@ -124,7 +123,7 @@ export function getLocalDemoPublicProduct(slug: string) {
 }
 
 export function isLocalDemoSlugAvailable(slug: string) {
-  return !storeExists || slug !== currentStore.slug
+  return slug !== currentStore.slug
 }
 
 export const localDemoCategories: CategoryRecord[] = [

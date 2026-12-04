@@ -54,13 +54,27 @@ Públicos:
 - `GET /public/stores/:slug/products/:productSlug`
 - `POST /public/stores/:slug/events` (`page_view`, `product_view`, `whatsapp_click`)
 
-A lista da demonstração de planos não mostra valores ou limites porque a API não oferece consulta comercial/cobrança. Não há interface de checkout, pedidos ou renovação. As imagens são reduzidas no navegador para WebP, até 800×800 e 150 KB, enviadas ao bucket público `catalog-product-images` por token assinado pela API; somente o caminho fica em `image_path`. O carrinho permanece local e o evento de WhatsApp contém somente o tipo do evento, sem dados do comprador.
+A lista da demonstração de planos não mostra valores ou limites porque a API não oferece consulta comercial/cobrança. Não há interface de checkout, pedidos ou renovação. O cadastro de produtos aceita JPG, PNG e WebP até 12 MB, reduz a imagem no navegador para WebP de até 800×800 e 150 KB, solicita um token temporário à API e envia o arquivo ao bucket público `catalog-product-images`; somente o caminho fica em `image_path`. A API precisa implementar `POST /products/:id/image-upload`, e o projeto Supabase precisa ter o bucket público correspondente. O carrinho permanece local. Ao confirmar, o frontend abre `wa.me` com a mensagem do pedido e registra somente o evento `whatsapp_click`; não há pedido gravado na API.
+
+### Teste ponta a ponta
+
+Para testar no ambiente real, configure `VITE_API_BASE_URL` com a origem da API de produção, as variáveis públicas do Supabase e, se necessário, `VITE_CATALOG_STORAGE_BUCKET` (padrão `catalog-product-images`). Autorize a origem exata do site no CORS da API. No Render, o domínio observado em produção é `https://www.vitrineii.com.br`; `https://vitrineii.com.br` é outra origem e só precisa ser autorizada se também servir o frontend. A API deve responder ao preflight `OPTIONS` das rotas `/api/v1/catalog/*` e liberar os headers `Authorization` e `Content-Type`. Para emitir o token assinado, configure no backend `SUPABASE_URL` e `SUPABASE_SECRET_KEY`; a chave privada nunca deve ir para o frontend.
+
+Depois de confirmar o e-mail e entrar, crie uma loja com um número de WhatsApp de teste no formato internacional, por exemplo `5511999999999`. No painel, cadastre uma categoria e um produto, selecione uma imagem e publique. Abra `/loja/<slug>` em uma janela anônima, adicione o produto à sacola e clique para enviar pelo WhatsApp. Confira a mensagem e os valores antes de enviar do WhatsApp. Esse caminho abre o WhatsApp do navegador/dispositivo; a API não registra nem envia o pedido. Não use dados ou telefones de clientes reais durante os testes.
+
+Para experimentar sem API, use `npm run demo` e acesse `http://127.0.0.1:5173/painel`. A loja Ateliê da Ana já vem pronta, com categorias e produtos mockados; a vitrine pública está em `/loja/atelie-da-ana-demo`. Se precisar entrar novamente, use `devkemel` e senha `12345`. Alterações e imagens ficam na memória do navegador; links internos preservam essa sessão, enquanto recarregar a página restaura os dados iniciais. O envio real pelo WhatsApp não faz parte do teste local.
+
+O comando agora abre `/painel`, onde o card **Testar pagamento** oferece o plano
+de R$ 13,99/mês no laboratório Mercado Pago. Para gerar o checkout de teste,
+configure `MP_DEMO_ACCESS_TOKEN` na API `C:/Codes/BOLAO_COPA/api` e execute lá
+`npm run mp:demo`. O card aparece sem essa configuração; ela é necessária para
+criar preferências. Consulte [o roteiro da demo](PAGAMENTOS_DEMO.md).
 
 ## Lacunas do contrato
 
 O cliente central desembrulha respostas `{ ok, data, request_id }` e normaliza os campos do PostgreSQL de snake_case para camelCase. Os contadores de métricas são convertidos para number no frontend. Permanecem as lacunas de endpoint para consultar assinatura isoladamente, checkout e API de pedidos. O botão do carrinho abre um link `wa.me` com o texto do pedido; o cliente confirma o envio no WhatsApp.
 
-Antes de publicar, configure CORS na API para a origem exata que será usada pelo frontend (por exemplo `https://www.seudominio.com`; cada domínio de produção/preview precisa ser avaliado conforme a configuração do servidor). A origem local padrão é `http://localhost:5173`. O catálogo segue desabilitado até validação operacional da API; este frontend não ativa `CATALOG_ENABLED` e não faz deploy.
+Antes de publicar, configure CORS na API para cada origem exata usada pelo frontend; cada domínio de preview também precisa de autorização explícita. A origem local padrão é `http://localhost:5173`. O frontend não ativa `CATALOG_ENABLED` e não faz deploy.
 
 ## Build e testes
 
