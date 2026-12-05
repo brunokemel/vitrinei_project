@@ -32,6 +32,18 @@ Cadastre no Supabase Auth as URLs exatas por ambiente: `https://vitrineii.com.br
 
 O frontend aceita `VITE_SUPABASE_ANON_KEY` já usado pelo projeto; `VITE_SUPABASE_PUBLISHABLE_KEY` também pode ser usado quando provisionado pela equipe. `VITE_API_BASE_URL` ainda precisa receber o host real da API por ambiente: o repositório contém apenas o exemplo `https://api.seudominio.com`, não uma URL de produção confirmada.
 
+### Acesso da Área do cliente
+
+`/cliente/entrar` usa `signInWithOtp` com `shouldCreateUser: true`. O cliente informa somente o e-mail, recebe um código e confirma a posse da caixa postal na mesma tela; não cadastra senha. A sessão permanece salva no navegador. Em um novo acesso sem sessão, solicita outro código. Digitar o e-mail sozinho não autoriza acesso aos dados da conta.
+
+No Supabase do projeto, confira o provedor Email e a permissão de novos cadastros. Configure SMTP com remetente/domínio verificado no provedor e o template **Magic Link** com `{{ .Token }}`. Para o primeiro acesso, confira também **Confirm signup**. Autorize os callbacks exatos `https://vitrineii.com.br/auth/callback?flow=customer` e `http://localhost:5173/auth/callback?flow=customer`, além dos callbacks de lojista já documentados. O fluxo PKCE requer abrir o link no mesmo navegador que solicitou o acesso.
+
+Um HTTP 500 em `/auth/v1/otp` não confirma e-mail inválido. Consulte o JSON da resposta e os logs de Auth no Supabase: falhas de SMTP/templates e erros em triggers de `auth.users` exigem correções diferentes. O banco deste projeto é compartilhado com outros aplicativos; não remova triggers ou desative confirmação de e-mail para contornar o erro. A configuração remota não é alterada pelo frontend.
+
+A página `/cliente/conta` confirma a sessão e permite sair. Histórico de lojas vistas e sincronização desse histórico entre dispositivos ainda não estão implementados. Pedidos pelo WhatsApp não são registrados como compras nesta conta.
+
+A Área do cliente aceita códigos numéricos de 6 a 10 dígitos e chama `verifyOtp` com `type: email`. Só conclui o acesso com uma sessão Supabase válida. O código fica apenas em memória. O reenvio aguarda 60 segundos; os limites do provedor continuam valendo. Para enviar código, mantenha `{{ .Token }}` nos templates Magic Link e Confirm signup. Links existentes continuam sendo processados pelo callback.
+
 ## Contrato integrado
 
 O cliente HTTP central (`src/services/api/client.ts`) injeta `Authorization: Bearer <access_token>` somente em rotas privadas. O proprietário é sempre identificado pela API a partir do token; o frontend não envia `owner_id` nem `store_id`. Os erros preservam `request_id` em memória para suporte e exibem mensagens amigáveis.
@@ -84,4 +96,3 @@ npm test
 ```
 
 O build de produção é minificado pelo Vite/esbuild, gera nomes com hash e desativa source maps. Os testes cobrem o mapeamento de endpoints privados e públicos, eventos agregados, otimização para WebP e a montagem do link de WhatsApp.
-

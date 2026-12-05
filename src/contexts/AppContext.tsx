@@ -12,6 +12,7 @@ type AppContextValue = {
   cart: CartLine[]
   signIn: (email: string, password: string) => Promise<void>
   signInCustomer: (email: string) => Promise<void>
+  confirmCustomerCode: (email: string, token: string) => Promise<void>
   signInDemo: (username: string, password: string) => void
   signUp: (email: string, password: string, name: string) => Promise<{ needsEmailConfirmation: boolean }>
   resendSignup: (email: string) => Promise<void>
@@ -82,6 +83,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
         options: { emailRedirectTo, shouldCreateUser: true },
       })
       if (error) throw error
+    },
+    confirmCustomerCode: async (email, token) => {
+      // O tipo email confirma tanto cadastro novo quanto acesso sem senha.
+      // Só liberamos a navegação depois que o Supabase devolver uma sessão.
+      const { data, error } = await requireSupabase().auth.verifyOtp({ email, token, type: 'email' })
+      if (error) throw error
+      if (!data.session) throw new Error('CUSTOMER_SESSION_REQUIRED')
+      setPasswordRecovery(false)
     },
     signInDemo: (username, password) => {
       localDemoSignIn(username, password)
