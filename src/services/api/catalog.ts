@@ -94,6 +94,7 @@ export const catalogApi = {
       metricDate: String(row.metricDate),
       pageViews: Number(row.pageViews),
       productViews: Number(row.productViews),
+      cartAdds: Number(row.cartAdds ?? 0),
       whatsappClicks: Number(row.whatsappClicks),
     })) as MetricsRecord[]
   },
@@ -150,6 +151,6 @@ export const catalogApi = {
     return readItems<ProductRecord>(api<Envelope<{ items: unknown[] }>>(`/public/stores/${encodeURIComponent(slug)}/products?${query}`))
   },
   getPublicProduct: (slug: string, productSlug: string) => isLocalDemoActive() ? localPublic(slug, () => getLocalDemoPublicProduct(productSlug)) : readRecord<ProductRecord>(api<Envelope<ApiRecord>>(`/public/stores/${encodeURIComponent(slug)}/products/${encodeURIComponent(productSlug)}`), 'product'),
-  postPublicEvent: (slug: string, body: { type: 'page_view' | 'product_view'; productId?: string } | { type: 'whatsapp_click' }) =>
+  postPublicEvent: (slug: string, body: { type: 'page_view' | 'whatsapp_click' } | { type: 'product_view' | 'cart_add'; productId: string }) =>
     isLocalDemoActive() ? localPublic(slug, () => ({ recorded: false })) : readData(api<Envelope<{ recorded: boolean }>>(`/public/stores/${encodeURIComponent(slug)}/events`, { method: 'POST', body: JSON.stringify(body) })),
 }

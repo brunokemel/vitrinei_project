@@ -140,9 +140,9 @@ export const localDemoProducts: ProductRecord[] = [
 ]
 
 export const localDemoMetrics: MetricsRecord[] = [
-  { metricDate: '2026-11-28', pageViews: 86, productViews: 34, whatsappClicks: 12 },
-  { metricDate: '2026-11-27', pageViews: 73, productViews: 29, whatsappClicks: 9 },
-  { metricDate: '2026-11-26', pageViews: 61, productViews: 25, whatsappClicks: 7 },
+  { metricDate: '2026-11-28', pageViews: 86, productViews: 34, cartAdds: 18, whatsappClicks: 12 },
+  { metricDate: '2026-11-27', pageViews: 73, productViews: 29, cartAdds: 14, whatsappClicks: 9 },
+  { metricDate: '2026-11-26', pageViews: 61, productViews: 25, cartAdds: 11, whatsappClicks: 7 },
 ]
 
 export function localDemoSignIn(username: string, password: string) {

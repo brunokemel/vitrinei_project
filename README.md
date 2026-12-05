@@ -64,7 +64,13 @@ Públicos:
 - `GET /public/stores/:slug/categories`
 - `GET /public/stores/:slug/products` (com filtro de categoria opcional)
 - `GET /public/stores/:slug/products/:productSlug`
-- `POST /public/stores/:slug/events` (`page_view`, `product_view`, `whatsapp_click`)
+- `POST /public/stores/:slug/events` (`page_view`, `product_view`, `cart_add`, `whatsapp_click`)
+
+As recomendações de lojas combinam avaliações e atividade recente: visitas, produtos vistos, adições à sacola e cliques no WhatsApp. O painel mostra esses quatro agregados. Produtos vistos e adições à sacola enviam `productId`, validado pela API como produto ativo da loja. Clique no WhatsApp não comprova mensagem enviada ou venda.
+
+Visitas à loja e ao produto são agrupadas por 30 minutos por loja/produto na mesma aba, usando `sessionStorage` para não contar F5 como nova visita. São contagens de visitas, não visitantes únicos; outra aba/dispositivo e armazenamento bloqueado podem gerar nova contagem. O cliente não impede falsificação de eventos. Recarregar não gera eventos de sacola ou WhatsApp.
+
+Para publicar a métrica de sacola, aplicar antes a migration `202612050001_catalog_cart_metrics.sql` da API e publicar o backend; depois, publicar este frontend. Migration e deploy não são executados automaticamente.
 
 A lista da demonstração de planos não mostra valores ou limites porque a API não oferece consulta comercial/cobrança. Não há interface de checkout, pedidos ou renovação. O cadastro de produtos aceita JPG, PNG e WebP até 12 MB, reduz a imagem no navegador para WebP de até 800×800 e 150 KB, solicita um token temporário à API e envia o arquivo ao bucket público `catalog-product-images`; somente o caminho fica em `image_path`. A API precisa implementar `POST /products/:id/image-upload`, e o projeto Supabase precisa ter o bucket público correspondente. O carrinho permanece local. Ao confirmar, o frontend abre `wa.me` com a mensagem do pedido e registra somente o evento `whatsapp_click`; não há pedido gravado na API.
 

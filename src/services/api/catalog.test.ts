@@ -43,4 +43,16 @@ describe('catalogApi contract mapping', () => {
       method: 'POST', body: JSON.stringify({ type: 'whatsapp_click' }),
     })
   })
+
+  it('reports cart interaction with its product and maps daily aggregates', async () => {
+    mockedApi.mockResolvedValue(envelope({ recorded: true }))
+    await catalogApi.postPublicEvent('loja-ana', { type: 'cart_add', productId: 'product-1' })
+    expect(mockedApi).toHaveBeenLastCalledWith('/public/stores/loja-ana/events', {
+      method: 'POST', body: JSON.stringify({ type: 'cart_add', productId: 'product-1' }),
+    })
+    mockedApi.mockResolvedValue(envelope({ items: [{ metric_date: '2026-12-05', page_views: '9', product_views: '6', cart_adds: '3', whatsapp_clicks: '1' }] }))
+    expect(await catalogApi.getMetrics()).toEqual([{ metricDate: '2026-12-05', pageViews: 9, productViews: 6, cartAdds: 3, whatsappClicks: 1 }])
+    mockedApi.mockResolvedValue(envelope({ items: [{ metric_date: '2026-12-05', page_views: 0, product_views: 0, whatsapp_clicks: 0 }] }))
+    expect((await catalogApi.getMetrics())[0].cartAdds).toBe(0)
+  })
 })

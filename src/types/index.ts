@@ -43,6 +43,9 @@ export type StoreRecord = {
   ratingAverage?: number
   ratingCount?: number
   recommendationScore?: number
+  recentPageViews?: number
+  recentProductViews?: number
+  recentCartAdds?: number
   recentWhatsappClicks?: number
   primaryColor?: string | null
   secondaryColor?: string | null
@@ -87,6 +90,7 @@ export type MetricsRecord = {
   metricDate: string
   pageViews: number
   productViews: number
+  cartAdds?: number
   whatsappClicks: number
 }
 export type MetricsResponse = MetricsRecord[]
